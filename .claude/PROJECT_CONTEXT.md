@@ -177,13 +177,14 @@ does not identify itself as Qwen Code to anyone. The maintenance workflow is doc
     changes, and runs `extensions update --consent` for auto-update extensions at every start;
     daemon and ACP wait for it (`mariaDbPluginSettled`). Setting `installMariaDbPlugin`.
   - `0020` MSM diagram context: `utils/mariadbContext.ts` (`watchMariaDbDiagram`) reads
-    `mariadb.mariadb-shell`'s exports v1 (`msm.getContext()` → project, schema, diagram, `active`,
+    `mariadb.mariadb-shell`'s exports v1 (`msm.getContext()` → project, schema, diagram, `active`, `visible`,
     selection `{kind: object type | layer | rest, name}`; `msm.onDidChangeContext`) only when
     `isActive` (never activates it; retries every 2 s until then), registered per webview bootstrap
     in `daemonListenerHandles`, posts `mariadbDiagram`. Webview hook `hooks/useMariaDbDiagram.tsx`
     wraps `prepareSubmit` (prompt line `[MSM diagram "<name>" of <project>; selected: <kind> <name>, …]`,
     format agreed with the vscode-extension and ai-plugins sides, annotation kind `msm-diagram`)
-    and renders the include/exclude chip. Sent only while `active` (the diagram is the active editor).
+    and renders the include/exclude chip. Sent only while `visible` (the tab its group shows, so it
+    stays while the user types into the chat opened as an editor beside it; vscode-extension PR #66).
 - **Alibaba removal (`alibaba.mjs`)**:
   - Alibaba-run hosts (aliyuncs, aliyun, alibabacloud, alibaba-inc, qwen.ai/.com, qwencloud(api),
     modelscope, …) get TLD `.invalid` in shipped code, tests and docs (also escaped regex spellings,

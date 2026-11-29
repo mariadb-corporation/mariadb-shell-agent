@@ -149,7 +149,7 @@ explanation on top) and commit the new patch.
   installed or updated plugin. Setting `mariadb-shell-agent.installMariaDbPlugin` (on by default)
   turns off install and updates. To ship a newer plugin, change the tag in `mariadb/AI_PLUGINS`
 - `0020-mariadb-extension-context.patch`: while an MSM project diagram of the MariaDB extension
-  is the active editor, each chat prompt starts with a line such as
+  is visible (its editor group shows it), each chat prompt starts with a line such as
   `[MSM diagram "Orders" of /w/shop.msm.project; selected: table orders, table customers]`
   (the `dev` plugin's skill explains it), with a toolbar chip that includes or excludes it like
   the active file's. The extension's exports (`msm.getContext()`, `msm.onDidChangeContext`,
