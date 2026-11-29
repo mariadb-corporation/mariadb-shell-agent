@@ -524,6 +524,18 @@ index 0000000000..4fc6f89609
 +
 +  return { withDiagram, chip };
 +}
+diff --git a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
+index 518c4a243e..c3e18d065d 100644
+--- a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
++++ b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
+@@ -275,6 +275,7 @@ vi.mock('vscode', () => ({
+   commands: {
+     executeCommand: vi.fn(),
+   },
++  extensions: { getExtension: vi.fn() },
+ }));
+ 
+ vi.mock('../../services/settingsWriter.js', async (importOriginal) => ({
 diff --git a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
 index a2914b21d3..43b2c3d5af 100644
 --- a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
