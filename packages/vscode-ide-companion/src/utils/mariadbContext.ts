@@ -60,12 +60,19 @@ export function watchMariaDbDiagram(
     onChange(diagram);
   };
   const attach = () => {
-    const api = getMsmApi();
-    if (!api) return false;
+    // Another extension's exports must not fail the chat's bootstrap.
+    try {
+      const api = getMsmApi();
+      if (!api) return false;
+      const update = () => report(readDiagram(api));
+      subscription = api.onDidChangeContext(update);
+      update();
+    } catch {
+      subscription?.dispose();
+      subscription = undefined;
+      return false;
+    }
     clearInterval(timer);
-    const update = () => report(readDiagram(api));
-    subscription = api.onDidChangeContext(update);
-    update();
     return true;
   };
   if (!attach()) {

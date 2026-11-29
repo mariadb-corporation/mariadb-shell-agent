@@ -82,10 +82,20 @@ export function useMariaDbDiagram(t: ChromeStrings) {
     (prepare: PrepareSubmit): PrepareSubmit =>
     async (submission) => {
       const prepared = await prepare(submission);
-      if (!diagram || !included || submission.source === 'mcp-app') {
+      const base = prepared ?? submission;
+      if (
+        !diagram ||
+        !included ||
+        submission.source === 'mcp-app' ||
+        base.prompt.trimStart().startsWith('/') ||
+        // A restored or edited prompt that already carries the line.
+        base.inputAnnotations?.some(
+          (annotation) => annotation.reference.kind === 'msm-diagram',
+        )
+      ) {
         return prepared;
       }
-      return addMariaDbDiagram(prepared ?? submission, diagram);
+      return addMariaDbDiagram(base, diagram);
     };
 
   // Styled like EmbeddedApp's active-file chip.
