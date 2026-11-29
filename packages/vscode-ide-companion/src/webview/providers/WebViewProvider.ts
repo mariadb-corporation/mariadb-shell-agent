@@ -48,6 +48,7 @@ import {
 } from '../../services/qwenDaemonProcess.js';
 import { isLoopbackHostname } from '../../services/daemonIdeConnection.js';
 import { mariaDbPluginSettled } from '../../services/mariadbPlugin.js';
+import { watchMariaDbDiagram } from '../../utils/mariadbContext.js';
 import { probePreAuthHostGateRejection } from './preAuthHostGateProbe.js';
 import {
   DaemonFetchBridge,
@@ -2331,6 +2332,15 @@ export class WebViewProvider {
             },
           });
         }
+        this.daemonListenerHandles.push(
+          watchMariaDbDiagram(
+            (diagram) =>
+              void webview.postMessage({
+                type: 'mariadbDiagram',
+                data: diagram ?? null,
+              }),
+          ),
+        );
       } catch (error) {
         this.settleSubscriptionRuntime(
           new Error(

@@ -27,6 +27,7 @@ import {
 } from '@qwen-code/sdk/daemon';
 import { ChevronDown, FileText, LoaderCircle, Plus, X } from 'lucide-react';
 import { useVSCode } from './hooks/useVSCode.js';
+import { useMariaDbDiagram } from './hooks/useMariaDbDiagram.js';
 import { QwenOnboarding } from './components/QwenOnboarding.js';
 import { AuthWizard } from './components/AuthWizard.js';
 import type {
@@ -420,6 +421,7 @@ export function EmbeddedApp() {
   const [insightReportPath, setInsightReportPath] = useState<string>();
   const [activeFile, setActiveFile] = useState<ActiveFileContext>();
   const [includeActiveFile, setIncludeActiveFile] = useState(true);
+  const mariaDbDiagram = useMariaDbDiagram(t);
   const [sessionTitle, setSessionTitle] = useState(() => t('session.new'));
   const [sessionHistoryOpen, setSessionHistoryOpen] = useState(false);
   const [sessionSearchQuery, setSessionSearchQuery] = useState('');
@@ -1998,7 +2000,7 @@ export function EmbeddedApp() {
             idle: t('composer.placeholder'),
           }}
           composerRef={composerRef}
-          prepareSubmit={async (submission) => {
+          prepareSubmit={mariaDbDiagram.withDiagram(async (submission) => {
             if (submission.source === 'mcp-app') return undefined;
             if (editingMessage) {
               const { blockId } = editingMessage;
@@ -2166,7 +2168,7 @@ export function EmbeddedApp() {
               prompt,
               inputAnnotations,
             };
-          }}
+          })}
           renderComposerHeader={() =>
             editingMessage ? (
               <div
@@ -2288,6 +2290,7 @@ export function EmbeddedApp() {
                     </span>
                   </button>
                 )}
+                {mariaDbDiagram.chip}
               </span>
             );
           }}
