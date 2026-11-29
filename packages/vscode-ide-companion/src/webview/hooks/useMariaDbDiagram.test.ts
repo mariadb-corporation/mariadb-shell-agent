@@ -15,19 +15,19 @@ const DIAGRAM = {
   schema: 'shop',
   diagram: 'Orders',
   selection: [
-    { kind: 'figure' as const, name: 'orders' },
-    { kind: 'figure' as const, name: 'customers' },
-    { kind: 'layer' as const, name: 'Sales' },
+    { kind: 'table', name: 'orders' },
+    { kind: 'table', name: 'customers' },
+    { kind: 'layer', name: 'Sales' },
   ],
 };
 
 describe('formatMariaDbDiagram', () => {
   it('names the diagram, schema, project and selection', () => {
     expect(formatMariaDbDiagram(DIAGRAM)).toBe(
-      '[MSM diagram "Orders" of schema shop in /w/shop.msm.project; selected figures: orders, customers; selected layers: Sales]',
+      '[MSM diagram "Orders" of /w/shop.msm.project; selected: table orders, table customers, layer Sales]',
     );
     expect(formatMariaDbDiagram({ ...DIAGRAM, selection: [] })).toBe(
-      '[MSM diagram "Orders" of schema shop in /w/shop.msm.project]',
+      '[MSM diagram "Orders" of /w/shop.msm.project]',
     );
   });
 });

@@ -20,7 +20,7 @@ const ORDERS = {
   diagram: 'Orders',
   active: true,
   selection: [
-    { kind: 'figure', name: 'orders' },
+    { kind: 'table', name: 'orders' },
     { kind: 'layer', name: 'Sales' },
   ],
 };
@@ -111,7 +111,7 @@ describe('watchMariaDbDiagram', () => {
   it('drops malformed selection entries', () => {
     mariaDbExtension({
       ...ORDERS,
-      selection: [{ kind: 'table', name: 'x' }, null, ORDERS.selection[0]],
+      selection: [{ kind: 7, name: 'x' }, null, ORDERS.selection[0]],
     });
     const onChange = vi.fn();
     watchMariaDbDiagram(onChange);

@@ -17,16 +17,15 @@ type PrepareSubmit = (
   submission: WebShellSubmitSnapshot,
 ) => Promise<void | WebShellPreparedSubmit>;
 
-/** `[MSM diagram "Orders" of schema shop in /p/shop.msm.project; …]` */
+/**
+ * `[MSM diagram "Orders" of /w/shop.msm.project; selected: table orders]`,
+ * the form MariaDB's dev plugin skill explains to the agent.
+ */
 export function formatMariaDbDiagram(diagram: MariaDbDiagram): string {
-  const names = (kind: 'figure' | 'layer') =>
-    diagram.selection
-      .filter((item) => item.kind === kind)
-      .map((item) => item.name)
-      .join(', ');
-  const figures = names('figure');
-  const layers = names('layer');
-  return `[MSM diagram ${JSON.stringify(diagram.diagram)} of schema ${diagram.schema} in ${diagram.project}${figures ? `; selected figures: ${figures}` : ''}${layers ? `; selected layers: ${layers}` : ''}]`;
+  const selected = diagram.selection
+    .map((item) => `${item.kind} ${item.name}`)
+    .join(', ');
+  return `[MSM diagram ${JSON.stringify(diagram.diagram)} of ${diagram.project}${selected ? `; selected: ${selected}` : ''}]`;
 }
 
 /** Puts the diagram line, as a reference annotation, above the prompt. */

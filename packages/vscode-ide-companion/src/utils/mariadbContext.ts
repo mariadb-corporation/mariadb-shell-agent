@@ -11,7 +11,8 @@ export interface MariaDbDiagram {
   project: string;
   schema: string;
   diagram: string;
-  selection: Array<{ kind: 'figure' | 'layer'; name: string }>;
+  /** kind: the object type (`table`, `view`, `rest`, …) or `layer`. */
+  selection: Array<{ kind: string; name: string }>;
 }
 
 interface MsmApi {
@@ -59,8 +60,7 @@ function readDiagram(api: MsmApi): MariaDbDiagram | undefined {
   const selection = Array.isArray(c.selection)
     ? c.selection.filter(
         (item): item is MariaDbDiagram['selection'][number] =>
-          (item?.kind === 'figure' || item?.kind === 'layer') &&
-          typeof item.name === 'string',
+          typeof item?.kind === 'string' && typeof item.name === 'string',
       )
     : [];
   return {
