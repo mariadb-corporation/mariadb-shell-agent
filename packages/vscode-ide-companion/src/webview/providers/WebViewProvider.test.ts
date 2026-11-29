@@ -276,6 +276,7 @@ vi.mock('vscode', () => ({
   commands: {
     executeCommand: vi.fn(),
   },
+  extensions: { getExtension: vi.fn() },
 }));
 
 vi.mock('../../services/settingsWriter.js', async (importOriginal) => ({
