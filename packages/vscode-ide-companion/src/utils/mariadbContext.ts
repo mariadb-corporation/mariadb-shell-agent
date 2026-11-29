@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 
-/** The MSM diagram the MariaDB extension shows in the active tab. */
+/** The MSM diagram the MariaDB extension shows in its editor group. */
 export interface MariaDbDiagram {
   project: string;
   schema: string;
@@ -46,11 +46,11 @@ function readDiagram(api: MsmApi): MariaDbDiagram | undefined {
     return undefined;
   }
   const c = context as Partial<
-    MariaDbDiagram & { active: unknown; selection: unknown }
+    MariaDbDiagram & { visible: unknown; selection: unknown }
   >;
   if (
     !c ||
-    c.active !== true ||
+    c.visible !== true ||
     typeof c.project !== 'string' ||
     typeof c.schema !== 'string' ||
     typeof c.diagram !== 'string'
@@ -72,7 +72,9 @@ function readDiagram(api: MsmApi): MariaDbDiagram | undefined {
 }
 
 /**
- * Calls `onChange` now and whenever the diagram in the active tab changes.
+ * Calls `onChange` now and whenever the visible diagram changes (`visible`:
+ * its tab is the one its group shows, also while the chat beside it is the
+ * active editor).
  * The MariaDB extension activates on its own schedule (at startup finished,
  * often after this one), so until it is active the API is looked up again
  * every two seconds.

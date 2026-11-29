@@ -62,7 +62,7 @@ export function addMariaDbDiagram(
 }
 
 /**
- * The MSM diagram in the MariaDB extension's active tab (host message
+ * The MSM diagram visible in the MariaDB extension (host message
  * `mariadbDiagram`): a toolbar chip that includes or excludes it, and a
  * `prepareSubmit` wrapper that adds it to each prompt while included.
  */

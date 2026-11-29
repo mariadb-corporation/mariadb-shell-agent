@@ -18,7 +18,8 @@ const ORDERS = {
   project: '/w/shop.msm.project',
   schema: 'shop',
   diagram: 'Orders',
-  active: true,
+  active: false,
+  visible: true,
   selection: [
     { kind: 'table', name: 'orders' },
     { kind: 'layer', name: 'Sales' },
@@ -54,14 +55,14 @@ describe('watchMariaDbDiagram', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('reports the active diagram now and on every change', () => {
+  it('reports the visible diagram now and on every change', () => {
     const mariadb = mariaDbExtension(ORDERS);
     const onChange = vi.fn();
     const watcher = watchMariaDbDiagram(onChange);
 
-    const { active: _active, ...diagram } = ORDERS;
+    const { active: _active, visible: _visible, ...diagram } = ORDERS;
     expect(onChange).toHaveBeenLastCalledWith(diagram);
-    mariadb.api.getContext.mockReturnValue({ ...ORDERS, active: false });
+    mariadb.api.getContext.mockReturnValue({ ...ORDERS, visible: false });
     mariadb.fire();
     expect(onChange).toHaveBeenLastCalledWith(undefined);
     watcher.dispose();
