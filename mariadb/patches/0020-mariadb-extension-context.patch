@@ -151,10 +151,10 @@ index 0000000000..234b6dcc01
 +});
 diff --git a/packages/vscode-ide-companion/src/utils/mariadbContext.ts b/packages/vscode-ide-companion/src/utils/mariadbContext.ts
 new file mode 100644
-index 0000000000..e2b4ac19fe
+index 0000000000..387665f956
 --- /dev/null
 +++ b/packages/vscode-ide-companion/src/utils/mariadbContext.ts
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,88 @@
 +/**
 + * @license
 + * Copyright (c) 2026, MariaDB plc.
@@ -217,12 +217,19 @@ index 0000000000..e2b4ac19fe
 +    onChange(diagram);
 +  };
 +  const attach = () => {
-+    const api = getMsmApi();
-+    if (!api) return false;
++    // Another extension's exports must not fail the chat's bootstrap.
++    try {
++      const api = getMsmApi();
++      if (!api) return false;
++      const update = () => report(readDiagram(api));
++      subscription = api.onDidChangeContext(update);
++      update();
++    } catch {
++      subscription?.dispose();
++      subscription = undefined;
++      return false;
++    }
 +    clearInterval(timer);
-+    const update = () => report(readDiagram(api));
-+    subscription = api.onDidChangeContext(update);
-+    update();
 +    return true;
 +  };
 +  if (!attach()) {
@@ -354,10 +361,10 @@ index 0000000000..410710e80b
 +});
 diff --git a/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.tsx b/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.tsx
 new file mode 100644
-index 0000000000..5f36e74f81
+index 0000000000..15fed9fe0b
 --- /dev/null
 +++ b/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.tsx
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,143 @@
 +/**
 + * @license
 + * Copyright (c) 2026, MariaDB plc.
@@ -442,10 +449,20 @@ index 0000000000..5f36e74f81
 +    (prepare: PrepareSubmit): PrepareSubmit =>
 +    async (submission) => {
 +      const prepared = await prepare(submission);
-+      if (!diagram || !included || submission.source === 'mcp-app') {
++      const base = prepared ?? submission;
++      if (
++        !diagram ||
++        !included ||
++        submission.source === 'mcp-app' ||
++        base.prompt.trimStart().startsWith('/') ||
++        // A restored or edited prompt that already carries the line.
++        base.inputAnnotations?.some(
++          (annotation) => annotation.reference.kind === 'msm-diagram',
++        )
++      ) {
 +        return prepared;
 +      }
-+      return addMariaDbDiagram(prepared ?? submission, diagram);
++      return addMariaDbDiagram(base, diagram);
 +    };
 +
 +  // Styled like EmbeddedApp's active-file chip.
