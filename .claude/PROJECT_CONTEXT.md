@@ -172,6 +172,18 @@ does not identify itself as Qwen Code to anyone. The maintenance workflow is doc
     extension's side: without its URI handler a click does nothing (failures are logged). Used for
     the extension's `/msm/openDiagram?project=<abs *.msm.project folder>&diagram=<name>` links
     (handler in vscode-extension#44), which an ai-plugins skill tells agents to write.
+  - `0019` the extension installs/updates the bundled MariaDB `dev` plugin (`mariadb/AI_PLUGINS`
+    tag, `dist/mariadb-dev-plugin`) from a copy in its global storage when the bundled version
+    changes, and runs `extensions update --consent` for auto-update extensions at every start;
+    daemon and ACP wait for it (`mariaDbPluginSettled`). Setting `installMariaDbPlugin`.
+  - `0020` MSM diagram context: `utils/mariadbContext.ts` (`watchMariaDbDiagram`) reads
+    `mariadb.mariadb-shell`'s exports v1 (`msm.getContext()` → project, schema, diagram, `active`,
+    selection `{kind: object type | layer | rest, name}`; `msm.onDidChangeContext`) only when
+    `isActive` (never activates it; retries every 2 s until then), registered per webview bootstrap
+    in `daemonListenerHandles`, posts `mariadbDiagram`. Webview hook `hooks/useMariaDbDiagram.tsx`
+    wraps `prepareSubmit` (prompt line `[MSM diagram "<name>" of <project>; selected: <kind> <name>, …]`,
+    format agreed with the vscode-extension and ai-plugins sides, annotation kind `msm-diagram`)
+    and renders the include/exclude chip. Sent only while `active` (the diagram is the active editor).
 - **Alibaba removal (`alibaba.mjs`)**:
   - Alibaba-run hosts (aliyuncs, aliyun, alibabacloud, alibaba-inc, qwen.ai/.com, qwencloud(api),
     modelscope, …) get TLD `.invalid` in shipped code, tests and docs (also escaped regex spellings,
@@ -308,7 +320,7 @@ does not identify itself as Qwen Code to anyone. The maintenance workflow is doc
 2. Bridge the Web Shell WebSockets (terminal etc.) if the Cloud Workbench needs them.
 3. Upstream PR candidate without a patch: the extension's NOTICES.txt omits the bundled CLI's
    dependencies (`generate-notices.js` seeds from the extension's `dependencies` only).
-   Patches 0001–0007, 0011–0014 and 0017 are candidates for upstream pull requests (0009/0010/0015/0016/0018 are product
+   Patches 0001–0007, 0011–0014 and 0017 are candidates for upstream pull requests (0009/0010/0015/0016/0018–0020 are product
    choices) (QwenLM requires an approved issue
    first, small Conventional-Commits PRs, an E2E report comment; clean MariaDB wording and copyright
    headers out first); accepted ones retire the patches.

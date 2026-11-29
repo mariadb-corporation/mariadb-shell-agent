@@ -1,18 +1,21 @@
 Put the MSM diagram open in the MariaDB extension into the prompt
 
 The MariaDB extension (mariadb.mariadb-shell, exports version 1) exports
-msm.getContext() — the *.msm.project folder, schema and name of the diagram
-it shows, whether that tab is the active one, and the selected figures and
-layers — and msm.onDidChangeContext. While a diagram's tab is active, each
-prompt from the extension's chat starts with one line such as
+msm.getContext() — the *.msm.project folder, schema and name of the project
+diagram whose tab was last in front, whether that tab is the active editor,
+and the selection (kind: the object type such as table or view, layer, or
+rest for a REST object by its request path) — and msm.onDidChangeContext.
+While the diagram's tab is active, each prompt from the extension's chat
+starts with one line such as
 
-  [MSM diagram "Orders" of schema shop in /w/shop.msm.project; selected figures: orders, customers]
+  [MSM diagram "Orders" of /w/shop.msm.project; selected: table orders, table customers]
 
-as a reference annotation (kind msm-diagram), so the agent knows which project
-and diagram "move this figure left" means and edits it through the msm.* MCP
-tools. A toolbar chip beside the active file's shows the diagram (or the
-number of selected items) and includes or excludes it, as the active file's
-chip does.
+("; selected: ..." only when something is selected; MariaDB's dev plugin
+skill explains the line), as a reference annotation (kind msm-diagram), so
+the agent knows which project and diagram "move this figure left" means and
+edits it through the msm.* MCP tools. A toolbar chip beside the active
+file's shows the diagram (or the number of selected items) and includes or
+excludes it, as the active file's chip does.
 
 The extension is read only once it is active; it is never activated from
 here. It activates at startup finished, often after this one, so until then
@@ -28,7 +31,7 @@ prepareSubmit.
 
 diff --git a/packages/vscode-ide-companion/src/utils/mariadbContext.test.ts b/packages/vscode-ide-companion/src/utils/mariadbContext.test.ts
 new file mode 100644
-index 0000000000..6c099b57aa
+index 0000000000..7343e68895
 --- /dev/null
 +++ b/packages/vscode-ide-companion/src/utils/mariadbContext.test.ts
 @@ -0,0 +1,122 @@
@@ -54,7 +57,7 @@ index 0000000000..6c099b57aa
 +  diagram: 'Orders',
 +  active: true,
 +  selection: [
-+    { kind: 'figure', name: 'orders' },
++    { kind: 'table', name: 'orders' },
 +    { kind: 'layer', name: 'Sales' },
 +  ],
 +};
@@ -145,7 +148,7 @@ index 0000000000..6c099b57aa
 +  it('drops malformed selection entries', () => {
 +    mariaDbExtension({
 +      ...ORDERS,
-+      selection: [{ kind: 'table', name: 'x' }, null, ORDERS.selection[0]],
++      selection: [{ kind: 7, name: 'x' }, null, ORDERS.selection[0]],
 +    });
 +    const onChange = vi.fn();
 +    watchMariaDbDiagram(onChange);
@@ -156,7 +159,7 @@ index 0000000000..6c099b57aa
 +});
 diff --git a/packages/vscode-ide-companion/src/utils/mariadbContext.ts b/packages/vscode-ide-companion/src/utils/mariadbContext.ts
 new file mode 100644
-index 0000000000..b03914a379
+index 0000000000..cdd962e50e
 --- /dev/null
 +++ b/packages/vscode-ide-companion/src/utils/mariadbContext.ts
 @@ -0,0 +1,103 @@
@@ -173,7 +176,8 @@ index 0000000000..b03914a379
 +  project: string;
 +  schema: string;
 +  diagram: string;
-+  selection: Array<{ kind: 'figure' | 'layer'; name: string }>;
++  /** kind: the object type (`table`, `view`, `rest`, …) or `layer`. */
++  selection: Array<{ kind: string; name: string }>;
 +}
 +
 +interface MsmApi {
@@ -221,8 +225,7 @@ index 0000000000..b03914a379
 +  const selection = Array.isArray(c.selection)
 +    ? c.selection.filter(
 +        (item): item is MariaDbDiagram['selection'][number] =>
-+          (item?.kind === 'figure' || item?.kind === 'layer') &&
-+          typeof item.name === 'string',
++          typeof item?.kind === 'string' && typeof item.name === 'string',
 +      )
 +    : [];
 +  return {
@@ -311,7 +314,7 @@ index a49e5718b7..7b83b39a01 100644
            }}
 diff --git a/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.test.ts b/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.test.ts
 new file mode 100644
-index 0000000000..fdf3416e7d
+index 0000000000..86d048c8ab
 --- /dev/null
 +++ b/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.test.ts
 @@ -0,0 +1,65 @@
@@ -332,19 +335,19 @@ index 0000000000..fdf3416e7d
 +  schema: 'shop',
 +  diagram: 'Orders',
 +  selection: [
-+    { kind: 'figure' as const, name: 'orders' },
-+    { kind: 'figure' as const, name: 'customers' },
-+    { kind: 'layer' as const, name: 'Sales' },
++    { kind: 'table', name: 'orders' },
++    { kind: 'table', name: 'customers' },
++    { kind: 'layer', name: 'Sales' },
 +  ],
 +};
 +
 +describe('formatMariaDbDiagram', () => {
 +  it('names the diagram, schema, project and selection', () => {
 +    expect(formatMariaDbDiagram(DIAGRAM)).toBe(
-+      '[MSM diagram "Orders" of schema shop in /w/shop.msm.project; selected figures: orders, customers; selected layers: Sales]',
++      '[MSM diagram "Orders" of /w/shop.msm.project; selected: table orders, table customers, layer Sales]',
 +    );
 +    expect(formatMariaDbDiagram({ ...DIAGRAM, selection: [] })).toBe(
-+      '[MSM diagram "Orders" of schema shop in /w/shop.msm.project]',
++      '[MSM diagram "Orders" of /w/shop.msm.project]',
 +    );
 +  });
 +});
@@ -382,10 +385,10 @@ index 0000000000..fdf3416e7d
 +});
 diff --git a/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.tsx b/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.tsx
 new file mode 100644
-index 0000000000..55aa084acc
+index 0000000000..4fc6f89609
 --- /dev/null
 +++ b/packages/vscode-ide-companion/src/webview/hooks/useMariaDbDiagram.tsx
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,135 @@
 +/**
 + * @license
 + * Copyright (c) 2026, MariaDB plc.
@@ -405,16 +408,15 @@ index 0000000000..55aa084acc
 +  submission: WebShellSubmitSnapshot,
 +) => Promise<void | WebShellPreparedSubmit>;
 +
-+/** `[MSM diagram "Orders" of schema shop in /p/shop.msm.project; …]` */
++/**
++ * `[MSM diagram "Orders" of /w/shop.msm.project; selected: table orders]`,
++ * the form MariaDB's dev plugin skill explains to the agent.
++ */
 +export function formatMariaDbDiagram(diagram: MariaDbDiagram): string {
-+  const names = (kind: 'figure' | 'layer') =>
-+    diagram.selection
-+      .filter((item) => item.kind === kind)
-+      .map((item) => item.name)
-+      .join(', ');
-+  const figures = names('figure');
-+  const layers = names('layer');
-+  return `[MSM diagram ${JSON.stringify(diagram.diagram)} of schema ${diagram.schema} in ${diagram.project}${figures ? `; selected figures: ${figures}` : ''}${layers ? `; selected layers: ${layers}` : ''}]`;
++  const selected = diagram.selection
++    .map((item) => `${item.kind} ${item.name}`)
++    .join(', ');
++  return `[MSM diagram ${JSON.stringify(diagram.diagram)} of ${diagram.project}${selected ? `; selected: ${selected}` : ''}]`;
 +}
 +
 +/** Puts the diagram line, as a reference annotation, above the prompt. */
