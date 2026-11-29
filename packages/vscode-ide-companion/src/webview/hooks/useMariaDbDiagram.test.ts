@@ -12,7 +12,6 @@ import {
 
 const DIAGRAM = {
   project: '/w/shop.msm.project',
-  schema: 'shop',
   diagram: 'Orders',
   selection: [
     { kind: 'table', name: 'orders' },
@@ -22,7 +21,7 @@ const DIAGRAM = {
 };
 
 describe('formatMariaDbDiagram', () => {
-  it('names the diagram, schema, project and selection', () => {
+  it('names the diagram, project and selection', () => {
     expect(formatMariaDbDiagram(DIAGRAM)).toBe(
       '[MSM diagram "Orders" of /w/shop.msm.project; selected: table orders, table customers, layer Sales]',
     );

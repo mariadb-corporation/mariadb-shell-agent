@@ -9,92 +9,68 @@ import * as vscode from 'vscode';
 /** The MSM diagram the MariaDB extension shows in its editor group. */
 export interface MariaDbDiagram {
   project: string;
-  schema: string;
   diagram: string;
   /** kind: the object type (`table`, `view`, `rest`, …) or `layer`. */
-  selection: Array<{ kind: string; name: string }>;
+  selection: ReadonlyArray<{ kind: string; name: string }>;
 }
 
+/** `msm` of the MariaDB extension's exports, version 1. */
 interface MsmApi {
-  getContext(): unknown;
+  getContext(): (MariaDbDiagram & { visible: boolean }) | undefined;
   onDidChangeContext: vscode.Event<void>;
 }
 
-const MARIADB_EXTENSION_ID = 'mariadb.mariadb-shell';
-const ATTACH_RETRY_MS = 2000;
-
-/**
- * The MariaDB extension's `msm` API (exports version 1), only once the
- * extension is active: it is never activated from here. Missing, older or
- * other-shaped exports read as no API.
- */
 function getMsmApi(): MsmApi | undefined {
-  const extension = vscode.extensions.getExtension(MARIADB_EXTENSION_ID);
+  const extension = vscode.extensions.getExtension('mariadb.mariadb-shell');
   if (!extension?.isActive) return undefined;
-  const msm = (extension.exports as { msm?: Partial<MsmApi> } | undefined)?.msm;
-  return typeof msm?.getContext === 'function' &&
-    typeof msm.onDidChangeContext === 'function'
-    ? (msm as MsmApi)
-    : undefined;
+  const exports = extension.exports as
+    | { version?: number; msm?: MsmApi }
+    | undefined;
+  return exports?.version === 1 ? exports.msm : undefined;
 }
 
 function readDiagram(api: MsmApi): MariaDbDiagram | undefined {
-  let context: unknown;
-  try {
-    context = api.getContext();
-  } catch {
-    return undefined;
-  }
-  const c = context as Partial<
-    MariaDbDiagram & { visible: unknown; selection: unknown }
-  >;
-  if (
-    !c ||
-    c.visible !== true ||
-    typeof c.project !== 'string' ||
-    typeof c.schema !== 'string' ||
-    typeof c.diagram !== 'string'
-  ) {
-    return undefined;
-  }
-  const selection = Array.isArray(c.selection)
-    ? c.selection.filter(
-        (item): item is MariaDbDiagram['selection'][number] =>
-          typeof item?.kind === 'string' && typeof item.name === 'string',
-      )
-    : [];
-  return {
-    project: c.project,
-    schema: c.schema,
-    diagram: c.diagram,
-    selection: selection.map(({ kind, name }) => ({ kind, name })),
-  };
+  const context = api.getContext();
+  return context?.visible
+    ? {
+        project: context.project,
+        diagram: context.diagram,
+        selection: context.selection,
+      }
+    : undefined;
 }
 
 /**
  * Calls `onChange` now and whenever the visible diagram changes (`visible`:
  * its tab is the one its group shows, also while the chat beside it is the
- * active editor).
- * The MariaDB extension activates on its own schedule (at startup finished,
- * often after this one), so until it is active the API is looked up again
- * every two seconds.
+ * active editor). The MariaDB extension is never activated from here, and it
+ * activates on its own schedule (at startup finished, often after this one),
+ * so until it is active its API is looked up again every two seconds.
  */
 export function watchMariaDbDiagram(
   onChange: (diagram: MariaDbDiagram | undefined) => void,
 ): vscode.Disposable {
   let subscription: vscode.Disposable | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
+  let last: string | undefined;
+  const report = (diagram: MariaDbDiagram | undefined) => {
+    const key = JSON.stringify(diagram ?? null);
+    if (key === last) return;
+    last = key;
+    onChange(diagram);
+  };
   const attach = () => {
     const api = getMsmApi();
     if (!api) return false;
     clearInterval(timer);
-    subscription = api.onDidChangeContext(() => onChange(readDiagram(api)));
-    onChange(readDiagram(api));
+    const update = () => report(readDiagram(api));
+    subscription = api.onDidChangeContext(update);
+    update();
     return true;
   };
   if (!attach()) {
-    onChange(undefined);
-    timer = setInterval(attach, ATTACH_RETRY_MS);
+    report(undefined);
+    timer = setInterval(attach, 2000);
   }
   return {
     dispose: () => {

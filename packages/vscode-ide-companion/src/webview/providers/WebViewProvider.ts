@@ -2332,12 +2332,13 @@ export class WebViewProvider {
             },
           });
         }
+        // Per bootstrap, so a reloaded webview gets the diagram again.
         this.daemonListenerHandles.push(
           watchMariaDbDiagram(
             (diagram) =>
               void webview.postMessage({
                 type: 'mariadbDiagram',
-                data: diagram ?? null,
+                data: diagram,
               }),
           ),
         );

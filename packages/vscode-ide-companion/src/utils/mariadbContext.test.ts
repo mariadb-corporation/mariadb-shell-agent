@@ -26,7 +26,13 @@ const ORDERS = {
   ],
 };
 
-function mariaDbExtension(context: unknown, isActive = true) {
+const DIAGRAM = {
+  project: ORDERS.project,
+  diagram: ORDERS.diagram,
+  selection: ORDERS.selection,
+};
+
+function mariaDbExtension(context: unknown, isActive = true, version = 1) {
   const listeners: Array<() => void> = [];
   const dispose = vi.fn();
   const api = {
@@ -36,7 +42,7 @@ function mariaDbExtension(context: unknown, isActive = true) {
       return { dispose };
     }),
   };
-  const extension = { isActive, exports: { version: 1, msm: api } };
+  const extension = { isActive, exports: { version, msm: api } };
   vscodeMock.extensions.getExtension.mockImplementation((id: string) =>
     id === 'mariadb.mariadb-shell' ? extension : undefined,
   );
@@ -55,18 +61,27 @@ describe('watchMariaDbDiagram', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('reports the visible diagram now and on every change', () => {
+  it('reports the visible diagram now and when it changes', () => {
     const mariadb = mariaDbExtension(ORDERS);
     const onChange = vi.fn();
     const watcher = watchMariaDbDiagram(onChange);
 
-    const { active: _active, visible: _visible, ...diagram } = ORDERS;
-    expect(onChange).toHaveBeenLastCalledWith(diagram);
+    expect(onChange).toHaveBeenLastCalledWith(DIAGRAM);
     mariadb.api.getContext.mockReturnValue({ ...ORDERS, visible: false });
     mariadb.fire();
     expect(onChange).toHaveBeenLastCalledWith(undefined);
     watcher.dispose();
     expect(mariadb.dispose).toHaveBeenCalled();
+  });
+
+  it('skips changes that leave the reported diagram as it was', () => {
+    const mariadb = mariaDbExtension(ORDERS);
+    const onChange = vi.fn();
+    watchMariaDbDiagram(onChange);
+
+    mariadb.api.getContext.mockReturnValue({ ...ORDERS, active: true });
+    mariadb.fire();
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it('waits for the extension to activate without activating it', () => {
@@ -79,45 +94,19 @@ describe('watchMariaDbDiagram', () => {
     mariadb.extension.isActive = true;
     vi.advanceTimersByTime(2000);
     expect(mariadb.api.onDidChangeContext).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ diagram: 'Orders' }),
-    );
+    expect(onChange).toHaveBeenLastCalledWith(DIAGRAM);
     vi.advanceTimersByTime(10_000);
     expect(mariadb.api.onDidChangeContext).toHaveBeenCalledTimes(1);
   });
 
-  it('treats a missing extension, older exports and bad data as no diagram', () => {
+  it('reports no diagram without the extension or its version 1 exports', () => {
     const onChange = vi.fn();
     watchMariaDbDiagram(onChange).dispose();
     expect(onChange).toHaveBeenLastCalledWith(undefined);
 
-    vscodeMock.extensions.getExtension.mockReturnValue({
-      isActive: true,
-      exports: undefined,
-    });
+    const mariadb = mariaDbExtension(ORDERS, true, 2);
     watchMariaDbDiagram(onChange).dispose();
     expect(onChange).toHaveBeenLastCalledWith(undefined);
-
-    const mariadb = mariaDbExtension({ ...ORDERS, diagram: 7 });
-    watchMariaDbDiagram(onChange).dispose();
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
-
-    mariadb.api.getContext.mockImplementation(() => {
-      throw new Error('boom');
-    });
-    watchMariaDbDiagram(onChange).dispose();
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it('drops malformed selection entries', () => {
-    mariaDbExtension({
-      ...ORDERS,
-      selection: [{ kind: 7, name: 'x' }, null, ORDERS.selection[0]],
-    });
-    const onChange = vi.fn();
-    watchMariaDbDiagram(onChange);
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ selection: [ORDERS.selection[0]] }),
-    );
+    expect(mariadb.api.getContext).not.toHaveBeenCalled();
   });
 });

@@ -72,10 +72,7 @@ export function useMariaDbDiagram(t: ChromeStrings) {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const message = event.data as { type?: unknown; data?: unknown } | null;
-      if (message?.type === 'mariadbDiagram') {
-        setDiagram((message.data as MariaDbDiagram | null) ?? undefined);
-      }
+      if (event.data?.type === 'mariadbDiagram') setDiagram(event.data.data);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -91,6 +88,7 @@ export function useMariaDbDiagram(t: ChromeStrings) {
       return addMariaDbDiagram(prepared ?? submission, diagram);
     };
 
+  // Styled like EmbeddedApp's active-file chip.
   const chip = diagram ? (
     <button
       type="button"
