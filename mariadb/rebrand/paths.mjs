@@ -79,6 +79,14 @@ export function apply() {
       extensions: CODE_EXTENSIONS,
     },
   );
+  // So does .oxlintrc.json.
+  patch(
+    'config paths',
+    '.oxlintrc.json',
+    '".qwen/**"',
+    `"${CONFIG_DIR}/**"`,
+    (t) => t.includes(`"${CONFIG_DIR}/**"`),
+  );
   replaceInTracked(
     'config paths',
     [...SHIPPED_DIRS, ...DOCS_DIRS, '.qwen'],
