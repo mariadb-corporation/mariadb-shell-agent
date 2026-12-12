@@ -218,10 +218,18 @@ index 0f10db6122..61e23d13fb 100644
  
          it('waits for a requested delivery final without a channel marker', async () => {
 diff --git a/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts b/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts
-index 7051f94e07..6f51ef7b77 100644
+index 7051f94e07..f4ab0ede21 100644
 --- a/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts
 +++ b/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts
-@@ -703,7 +703,7 @@ describe('Session', () => {
+@@ -15,7 +15,6 @@ import {
+   session,
+   mockChatRecordingService,
+   mockLlmClient,
+-  mockMemoryManager,
+   mockBackgroundTaskRegistry,
+   mockToolRegistry,
+   mockGoalRuntime,
+@@ -703,7 +702,7 @@ describe('Session', () => {
            expect(
              mockLlmClient.beginManagedAutoMemoryRecall,
            ).not.toHaveBeenCalled();
