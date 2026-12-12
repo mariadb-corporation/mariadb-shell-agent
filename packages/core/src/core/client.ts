@@ -15,13 +15,11 @@ import {
 import { isTopLevelSession } from '../agents/runtime/agent-context.js';
 import { logWorkflowKeyword } from '../telemetry/loggers.js';
 import { LoopType, WorkflowKeywordEvent } from '../telemetry/types.js';
-
 import {
   captureHookExecutionOwner,
   runWithHookExecutionOwner,
   type HookExecutionOwner,
 } from '../hooks/hook-execution-context.js';
-
 // External dependencies
 import type {
   Content,
@@ -46,6 +44,7 @@ import { Storage } from '../config/storage.js';
 import { recordStartupEvent } from '../utils/startupEventSink.js';
 import {
   collectResidentMemoryBodies,
+  formatMicrocompactionLog,
   microcompactHistory,
   type MicrocompactMeta,
   type MicrocompactOptions,
@@ -57,7 +56,10 @@ import {
 } from '../memory/extract-cadence.js';
 import { isBelowCompactionWarn } from '../services/chatCompressionService.js';
 import { slimCompactionInput } from '../services/compactionInputSlimming.js';
-import { appendAutoMemoryContext } from '../memory/request-context.js';
+import {
+  appendAutoMemoryContext,
+  autoMemoryRecallPart,
+} from '../memory/request-context.js';
 import {
   GOAL_PAUSE_REASON_SESSION_TOKEN_LIMIT,
   GOAL_PAUSE_REASON_STOP_HOOK_CAP,
@@ -65,6 +67,7 @@ import {
   goalPauseReasonForFailure,
   goalRequiresExactPermit,
   PAUSED_GOAL_SYSTEM_REMINDER,
+  sameGoalPermit,
   type GoalTurnPermit,
 } from '../goals/goal-protocol.js';
 import {
@@ -588,18 +591,6 @@ function wrapIdeContext(contextText: string): string {
   return `<system-reminder>\n${safeContextText}\n</system-reminder>`;
 }
 
-function sameGoalPermit(
-  left: GoalTurnPermit | undefined,
-  right: GoalTurnPermit | undefined,
-): boolean {
-  if (!left || !right) return false;
-  return (
-    left.goalId === right.goalId &&
-    left.revision === right.revision &&
-    left.turnId === right.turnId
-  );
-}
-
 type GoalStateStreamEvent = Extract<
   ServerLlmStreamEvent,
   { type: LlmEventType.GoalState }
@@ -681,6 +672,7 @@ type MainSessionPromptConfig = Pick<
     Pick<
       Config,
       | 'isTrustedFolder'
+      | 'getCodeModeSession'
       | 'getPromptToolSnapshot'
       | 'getPromptAgentReachable'
       | 'getShellExecutionSandbox'
@@ -708,6 +700,7 @@ export function getMainSessionBaseSystemPrompt(
         config.isTodoWriteEnabled(),
         config.getCodeModeOnly(),
         {
+          mainSession: true,
           declaredTools: config.getPromptToolSnapshot?.(),
           agentReachable: config.getPromptAgentReachable?.(),
           executionSandboxFilesystem:
@@ -933,14 +926,19 @@ export class LlmClient {
     const previousSessionId = this.initializedSessionId;
     this.lastPromptId = sessionId;
 
+    const resumedSessionData = this.config.getResumedSessionData();
+    const restoreRuntime = this.config.getSessionRestoreRuntime?.();
+    const repl = this.config.getCodeModeSession?.();
+    if (repl) {
+      // A same-ID resume replaces the evaluator even when the chat is already initialized.
+      repl.resumeNoticePending ??= !!(restoreRuntime || resumedSessionData);
+    }
     if (this.isInitialized() && this.initializedSessionId === sessionId) {
       return;
     }
     this.interactionStartTypes.clear();
 
     // Check if we're resuming from a previous session
-    const resumedSessionData = this.config.getResumedSessionData();
-    const restoreRuntime = this.config.getSessionRestoreRuntime?.();
     if (restoreRuntime) {
       this.armTelemetrySwapUndo(sessionId);
       uiTelemetryService.resetSession(sessionId);
@@ -2083,15 +2081,12 @@ export class LlmClient {
     const remainingDocs = result.selectedDocs.filter(
       (doc) => !handle.fastDeliveredRefs.has(toAutoMemoryRef(doc)),
     );
-    const focusedPrompt = result.treeSnapshot
-      ? renderAutoMemoryFocusedSubtree(remainingDocs, {
-          bodyPresentVersions: this.config
-            .getMemoryManager()
-            .getBodyPresentVersionsInHistory(),
-        }).prompt
-      : remainingDocs.length === result.selectedDocs.length
+    const focusedPrompt =
+      !result.treeSnapshot &&
+      remainingDocs.length === result.selectedDocs.length
         ? result.focusedPrompt || result.prompt
-        : this.config.getMemoryRecallMode?.() === 'legacy'
+        : !result.treeSnapshot &&
+            this.config.getMemoryRecallMode?.() === 'legacy'
           ? buildLegacyRelevantAutoMemoryPrompt(remainingDocs)
           : renderAutoMemoryFocusedSubtree(remainingDocs, {
               bodyPresentVersions: this.config
@@ -3295,6 +3290,7 @@ export class LlmClient {
         this.getMainSessionSystemInstruction(model),
       );
       chat.enableManualPlanExitNotices();
+      chat.enableCodeModeSessionOwnership();
       chat.enablePermissionContext();
       chat.setCompressionObserver(
         this.compressionObserver,
@@ -3923,8 +3919,9 @@ export class LlmClient {
       const projectRoot = this.config.getProjectRoot();
       const targetDir = this.config.getTargetDir?.() ?? projectRoot;
       const owner = this.config.getProjectMemoryOwner?.();
+      const history = this.getHistoryShallow();
       const mcResult = microcompactHistory(
-        this.getHistoryShallow(),
+        history,
         lastCompletionTimestamp,
         this.config.getClearContextOnIdle(),
         {
@@ -3940,6 +3937,9 @@ export class LlmClient {
       const m = mcResult.meta;
       const changed = m.tokensSaved > 0;
       if (changed) {
+        this.config
+          .getChatRecordingService()
+          ?.recordMicrocompaction(history, mcResult.history);
         // setHistory conservatively clears loaded-skill tracking.
         this.getChat().setHistory(
           mcResult.history,
@@ -3955,34 +3955,7 @@ export class LlmClient {
           );
         }
       }
-      if (m.triggerReason === 'size') {
-        const pendingNote =
-          m.pendingToolResultChars && m.pendingToolResultChars > 0
-            ? ` (+${m.pendingToolResultChars} pending)`
-            : '';
-        const virtualAfter =
-          (m.toolResultCharsAfter ?? 0) + (m.pendingToolResultChars ?? 0);
-        const targetNote =
-          m.toolResultsLowWatermark !== undefined
-            ? `, target ${m.toolResultsLowWatermark}` +
-              (virtualAfter > m.toolResultsLowWatermark
-                ? ' (soft-exceeded)'
-                : '')
-            : '';
-        debugLogger.info(
-          `[TOOL-RESULT MC] tool result chars ${m.toolResultCharsBefore} > ` +
-            `${m.toolResultsTotalCharsThreshold}, cleared ${m.toolsCleared} ` +
-            `tool result(s) (~${m.tokensSaved} tokens), history now ` +
-            `${m.toolResultCharsAfter}${pendingNote}${targetNote}, kept ` +
-            `${m.toolsKept} tool result(s)`,
-        );
-      } else {
-        debugLogger.info(
-          `[TIME-BASED MC] gap ${m.gapMinutes}min > ${m.thresholdMinutes}min, ` +
-            `cleared ${m.toolsCleared} tool result(s) + ${m.mediaCleared} media (~${m.tokensSaved} tokens), ` +
-            `kept ${m.toolsKept} tool / ${m.mediaKept} media`,
-        );
-      }
+      debugLogger.info(formatMicrocompactionLog(m));
       return changed;
     } catch (err) {
       debugLogger.error(
@@ -5230,7 +5203,7 @@ export class LlmClient {
       // via the `compressed → ChatCompressed` bridge in turn.ts. Manual /compress
       // still calls tryCompressChat directly for the full reset (env refresh +
       // forceFullIdeContext flip).
-      const model = options?.modelOverride ?? this.config.getModel();
+      let model = options?.modelOverride ?? this.config.getModel();
       const sessionTokenLimit = this.config.getSessionTokenLimit();
       if (sessionTokenLimit > 0) {
         // An exact `\0` full-turn route selector resolves to its route before
@@ -5315,6 +5288,22 @@ export class LlmClient {
           endCurrentInteraction('cancelled');
           return new Turn(this.getChat(), prompt_id);
         }
+      }
+
+      if (
+        !signal.aborted &&
+        !options?.isConcurrentSideQuery &&
+        (messageType === SendMessageType.UserQuery ||
+          messageType === SendMessageType.Cron ||
+          messageType === SendMessageType.Goal ||
+          messageType === SendMessageType.Notification ||
+          messageType === SendMessageType.Teammate)
+      ) {
+        this.config
+          .getChatRecordingService()
+          ?.recordTurnStarted?.(
+            messageType === SendMessageType.Goal ? goalTurnKey! : prompt_id,
+          );
       }
 
       if (
@@ -5489,7 +5478,7 @@ export class LlmClient {
           // the very start of the system-reminder block keeps it close to
           // the user prompt. Contrast the ToolResult path below, which
           // must append to avoid splitting functionCall / functionResponse.
-          systemReminders.unshift(userQueryMemory.prompt);
+          systemReminders.unshift(autoMemoryRecallPart(userQueryMemory.prompt));
           memoryDeliveryToCommit = userQueryMemory;
         }
 
@@ -5754,7 +5743,7 @@ export class LlmClient {
           // after the functionResponse parts keeps the call/response pairing
           // intact under native Gemini; the OpenAI converter then emits the
           // text as a separate user message after the tool messages.
-          requestToSend = [...requestToSend, toolResultMemory.prompt];
+          requestToSend.push(autoMemoryRecallPart(toolResultMemory.prompt));
           memoryDeliveryToCommit = toolResultMemory;
         }
       }
@@ -5891,6 +5880,7 @@ export class LlmClient {
       attachedSnapshotSource = requestToSend;
       pushInitiated = true;
       agentOutput.beginResponse();
+      model = options?.modelOverride ?? this.config.getModel();
       const resultStream = turn.run(model, requestToSend, signal);
       let didUpdateIdeContextState = false;
       let steerInputSettled = false;
@@ -6200,6 +6190,7 @@ export class LlmClient {
           : undefined;
 
         const stopOutput = hookOutput as StopHookOutput | undefined;
+        const stopContinuation = stopOutput?.getContinuationReason();
 
         // This should happen regardless of the hook's decision
         if (stopOutput?.systemMessage) {
@@ -6209,8 +6200,8 @@ export class LlmClient {
           };
         }
 
-        if (goalPermit && stopOutput?.isBlockingDecision()) {
-          const continueReason = stopOutput.getEffectiveReason();
+        if (goalPermit && stopContinuation !== undefined) {
+          const continueReason = stopContinuation;
           const { iterationCount, reasons, cap, capped } =
             this.nextStopHookBlock(prompt_id, continueReason);
 
@@ -6293,16 +6284,17 @@ export class LlmClient {
           }
         }
 
-        // A blocking Stop hook forces continuation. `continue: false` without
-        // a block lets the turn end.
-        if (!goalPermit && stopOutput?.isBlockingDecision()) {
+        // A blocking Stop hook, or one that returns `additionalContext`,
+        // forces continuation. `continue: false` without a block lets the
+        // turn end.
+        if (!goalPermit && stopContinuation !== undefined) {
           // Check if aborted before continuing
           if (signal.aborted) {
             endCurrentInteraction('cancelled');
             return turn;
           }
 
-          const continueReason = stopOutput.getEffectiveReason();
+          const continueReason = stopContinuation;
 
           // Track stop hook iterations
           const { iterationCount, reasons, cap, capped } =
@@ -6980,6 +6972,7 @@ export class LlmClient {
       return info;
     }
 
+    this.config.getCodeModeSession?.()?.markCompacted();
     if (microcompactMeta) {
       await this.disarmFileReadCacheAfterEviction(
         microcompactMeta,

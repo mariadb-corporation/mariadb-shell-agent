@@ -142,6 +142,15 @@ Read the file for the area you work on.
   dependency without a license text shows up in the notices' trailing section: check it before
   shipping.
 - macOS has no `timeout` command; bound test runs inside the Node script instead.
+- A new upstream workspace package that the CLI, extension or Web Shell depends on (e.g. `packages/serve`,
+  `packages/settings` in the f197feea1c sync) gets no rules until it is in `SHIPPED_DIRS`
+  (`rebrand/lib.mjs`), and no tests until it is in `verify.mjs`'s `PACKAGES` and `ci.yml`'s matrix.
+  Symptom: tests of moved code fail because one side was rewritten (`alibaba-inc.invalid`) and the
+  other not. After a sync, compare `git ls-tree upstream/main packages/` with the list.
+- Node ≥ 25 (Homebrew's current `node`) ships no `corepack`: `npm install --prefix <dir> corepack`
+  and put `<dir>/node_modules/.bin` on `PATH` for the sync script.
+- After a sync that changes upstream's `patches/*.patch`, `node_modules` still holds the old
+  patch: `patch-package` fails on install until it is reversed (`git show <old>:patches/<p> | patch -R -p1`).
 - Claude plugins install from a local clone used as marketplace: `extensions install <repo>:<plugin>
   --consent` (MariaDB's `ai-plugins` repo: plugin `dev`). Hooks come from `hooks/hooks.json`, a `Bash`
   matcher matches `run_shell_command` (tool-name aliases), `${CLAUDE_PLUGIN_ROOT}` is substituted. The

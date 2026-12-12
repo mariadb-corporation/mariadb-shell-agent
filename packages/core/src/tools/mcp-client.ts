@@ -1860,6 +1860,7 @@ async function discoverToolsWithMetadata(
               scope: mcpServerConfig.scope,
             },
             appVisibility,
+            listed?.outputSchema,
           ),
         );
       } catch (error) {

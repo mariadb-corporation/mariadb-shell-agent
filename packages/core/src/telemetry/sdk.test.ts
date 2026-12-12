@@ -867,6 +867,7 @@ describe('Telemetry SDK', () => {
 
       await shutdownTelemetry();
 
+      expect(shutdownSpy).toHaveBeenCalled();
       expect(isTelemetrySdkInitialized()).toBe(false);
     } finally {
       shutdownSpy.mockRestore();

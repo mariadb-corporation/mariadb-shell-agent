@@ -45,7 +45,7 @@ const updateWarningOutput = (info: ExtensionUpdateInfo) =>
 
 export async function handleUpdate(args: UpdateArgs) {
   const extensionManager = await getExtensionManager(args.consent);
-  const extensions = extensionManager.getLoadedExtensions();
+  const extensions = extensionManager.getExtensionsForUpdate();
 
   if (args.name) {
     try {
@@ -71,6 +71,18 @@ export async function handleUpdate(args: UpdateArgs) {
         extension,
         extensionManager,
       );
+      if (
+        extension.versionSlot &&
+        updateState === ExtensionUpdateState.NOT_UPDATABLE
+      ) {
+        writeStdoutLine(
+          t(
+            'Install a new version of "{{name}}" with --scope workspace to switch this workspace to it.',
+            { name: args.name },
+          ),
+        );
+        return;
+      }
       if (updateState !== ExtensionUpdateState.UPDATE_AVAILABLE) {
         writeStdoutLine(
           t('Extension "{{name}}" is already up to date.', { name: args.name }),
@@ -118,6 +130,9 @@ export async function handleUpdate(args: UpdateArgs) {
             processed: true, // No need to process as we will force the update.
           });
         },
+        undefined,
+        undefined,
+        extensions,
       );
       let updateInfos = await extensionManager.updateAllUpdatableExtensions(
         extensionState,

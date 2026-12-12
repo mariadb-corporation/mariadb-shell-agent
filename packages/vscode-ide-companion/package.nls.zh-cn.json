@@ -1,5 +1,18 @@
 {
-  "mariadb-shell-agent.copyMessage.title": "复制消息",
-  "mariadb-shell-agent.copyAllMessages.title": "复制全部消息",
-  "mariadb-shell-agent.copyLastReply.title": "复制最后回复"
+  "qwenCode.displayName": "MariaDB Shell Agent 扩展",
+  "qwenCode.description": "在 VS Code 工作区中直接使用 MariaDB Shell Agent。",
+  "qwenCode.command.acceptDiff": "MariaDB Shell Agent: 接受当前差异",
+  "qwenCode.command.closeDiff": "MariaDB Shell Agent: 关闭差异编辑器",
+  "qwenCode.command.run": "MariaDB Shell Agent: 运行",
+  "qwenCode.command.showNotices": "MariaDB Shell Agent: 查看第三方声明",
+  "qwenCode.command.open": "MariaDB Shell Agent: 打开",
+  "qwenCode.command.auth": "MariaDB Shell Agent: 登录",
+  "qwenCode.command.logout": "MariaDB Shell Agent: 退出登录",
+  "qwenCode.command.upgrade": "MariaDB Shell Agent: 升级",
+  "qwenCode.command.focusChat": "MariaDB Shell Agent: 聚焦聊天视图",
+  "qwenCode.command.newConversation": "MariaDB Shell Agent: 新建会话",
+  "qwenCode.command.showLogs": "MariaDB Shell Agent: 显示日志",
+  "qwenCode.copyMessage.title": "复制消息",
+  "qwenCode.copyAllMessages.title": "复制全部消息",
+  "qwenCode.copyLastReply.title": "复制最后回复"
 }

@@ -116,6 +116,10 @@ const mocks = vi.hoisted(() => {
     seedPromptCount: null as ((count: number) => void) | null,
     transcript: [] as OpenTuiStreamEvent[],
     replayOrder: [] as string[],
+    registerSession: vi.fn(async () => ({
+      registered: true,
+      slot: 'shared',
+    })),
   };
   async function buildJsxRuntime() {
     const React = await import('react');
@@ -217,6 +221,7 @@ vi.mock('@opentui/react/jsx-dev-runtime', () => mocks.buildJsxRuntime());
 // tree-sitter WASM runtime, which this contract test has no use for.
 vi.mock('@qwen-code/qwen-code-core', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  registerSession: mocks.state.registerSession,
   initShellAstParser: () => {
     mocks.state.bootOrder.push('warmup');
     return mocks.state.warmupRejects
@@ -390,6 +395,7 @@ describe('startOpenTuiUI fallback contract', () => {
     mocks.state.root.render.mockClear();
     mocks.state.runtime.shutdown.mockClear();
     mocks.state.runtime.dualOutputBridge.finalizeAssistantMessage.mockClear();
+    mocks.state.registerSession.mockClear();
   });
 
   // root.render is mocked, so the tree is never executed; the boot-computed
@@ -466,6 +472,22 @@ describe('startOpenTuiUI fallback contract', () => {
       );
       expect(mocks.state.replayOrder).not.toContain('reset');
     });
+  });
+
+  it('publishes storage.getProjectRoot() as projectRoot in registerSession when distinct from cwd', async () => {
+    const config = Object.assign(buildConfig(), {
+      storage: { getProjectRoot: () => '/work/main-repo' },
+    });
+    await withEntryApp(() => {
+      expect(mocks.state.registerSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionId: 'test-session-id',
+          cwd: '/tmp/project',
+          projectRoot: '/work/main-repo',
+          kind: 'tui',
+        }),
+      );
+    }, config);
   });
 
   it.each(['resolve', 'reject'] as const)(
