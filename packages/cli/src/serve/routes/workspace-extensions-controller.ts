@@ -11,17 +11,19 @@ import {
   toExtensionEntry,
   toExtensionSummary,
 } from './extension-status.js';
+import type {
+  ClaudeMarketplaceConfig,
+  ExtensionSetting,
+} from '@qwen-code/qwen-code-core';
+import { ExtensionManager } from '@qwen-code/qwen-code-core/extension/extensionManager.js';
+import { withExtensionTurnDrainWait } from '@qwen-code/qwen-code-core/extension/extension-store.js';
 import {
-  ExtensionManager,
-  withExtensionTurnDrainWait,
   parseBooleanEnvFlag,
-  redactUrlCredentials,
   resolveExtensionTelemetryProxy,
   resolveUsageStatisticsEnabled,
-  stripAnsiAndControl,
-  type ClaudeMarketplaceConfig,
-  type ExtensionSetting,
-} from '@qwen-code/qwen-code-core';
+} from '@qwen-code/qwen-code-core/telemetry/config.js';
+import { redactUrlCredentials } from '@qwen-code/qwen-code-core/extension/redaction.js';
+import { stripAnsiAndControl } from '@qwen-code/qwen-code-core/utils/textUtils.js';
 import type { Request, Response } from 'express';
 import { loadSettings, type Settings } from '../../config/settings.js';
 import { getWorkspaceTrustStatus } from '../../config/trustedFolders.js';
@@ -86,8 +88,11 @@ export type ExtensionMutationEvent = {
     | 'checked'
     | 'refreshed';
   source?: string;
+  extensionId?: string;
   name?: string;
   version?: string;
+  versionKey?: string;
+  versionSlot?: string;
   credentialPersistence?: 'stored' | 'one_time';
   credentialStorage?: 'keychain' | 'encrypted_file';
   updated?: boolean;
@@ -284,9 +289,20 @@ export interface ExtensionsController {
       waitForTurnDrainMs?: number;
       onRuntimeReconciled?: (
         runtime: WorkspaceRuntime,
-        generation: number,
+        desiredGeneration: number,
+        desiredManifestRevision: string | null,
+        storeGeneration: number,
       ) => void;
+      captureDesiredState?: (
+        runtime: WorkspaceRuntime,
+        generation: number,
+      ) => {
+        desiredGeneration: number;
+        desiredManifestRevision: string | null;
+        storeGeneration: number;
+      };
       assertGenerationOpen?: () => void;
+      targetRuntime?: WorkspaceRuntime;
     },
   ): void;
 }
@@ -598,13 +614,31 @@ export function createExtensionsController(
       waitForTurnDrainMs?: number;
       onRuntimeReconciled?: (
         runtime: WorkspaceRuntime,
-        generation: number,
+        desiredGeneration: number,
+        desiredManifestRevision: string | null,
+        storeGeneration: number,
       ) => void;
+      captureDesiredState?: (
+        runtime: WorkspaceRuntime,
+        generation: number,
+      ) => {
+        desiredGeneration: number;
+        desiredManifestRevision: string | null;
+        storeGeneration: number;
+      };
       assertGenerationOpen?: () => void;
+      targetRuntime?: WorkspaceRuntime;
     } = {},
   ): void => {
     const assertGenerationOpen =
       options.assertGenerationOpen ?? deps.captureGenerationAssertion?.();
+    const targetRuntime = options.targetRuntime;
+    const operationBridge = targetRuntime?.bridge ?? bridge;
+    const operationWorkspace = targetRuntime?.workspaceCwd ?? boundWorkspace;
+    const warningWorkspace = {
+      ...(targetRuntime ? { workspaceId: targetRuntime.workspaceId } : {}),
+      workspaceCwd: operationWorkspace,
+    };
     const refreshOptions =
       options.skillsOnly || options.sessionIds !== undefined
         ? {
@@ -781,7 +815,7 @@ export function createExtensionsController(
             }
             for (const warning of result.warnings ?? []) {
               commitWarnings.push({
-                workspaceCwd: boundWorkspace,
+                ...warningWorkspace,
                 code: warning.code,
                 error: sanitizeDaemonMessage(warning.error).slice(0, 500),
               });
@@ -797,14 +831,17 @@ export function createExtensionsController(
             context,
             operationId,
           );
-        const event = options.waitForTurnDrainMs
-          ? await withExtensionTurnDrainWait(
-              options.waitForTurnDrainMs,
-              deadlineController.signal,
-              assertGenerationOpen,
-              perform,
-            )
-          : await perform();
+        // Scoped writes must recheck ownership under the store lock even when
+        // the caller did not ask to wait for a running turn.
+        const event =
+          options.waitForTurnDrainMs || targetRuntime
+            ? await withExtensionTurnDrainWait(
+                options.waitForTurnDrainMs ?? 0,
+                deadlineController.signal,
+                assertGenerationOpen,
+                perform,
+              )
+            : await perform();
         mutationEvent = event;
         if (deadline) clearTimeout(deadline);
         invalidateExtensionsStatus();
@@ -838,6 +875,19 @@ export function createExtensionsController(
             ? options.refreshRuntimes()
             : options.refreshRuntimes;
         if (refreshTargets) {
+          const generation = committedGeneration;
+          // Capture the desired manifest revision before any refresh runs: a
+          // manifest edited mid-reconciliation must not be certified as the
+          // revision the runtime actually consumed.
+          const desiredStates = refreshTargets.map((runtime) =>
+            options.captureDesiredState
+              ? options.captureDesiredState(runtime, generation)
+              : {
+                  desiredGeneration: generation,
+                  desiredManifestRevision: null,
+                  storeGeneration: generation,
+                },
+          );
           const results = await runReconciliation(
             async () =>
               await Promise.all(
@@ -876,6 +926,7 @@ export function createExtensionsController(
           for (let index = 0; index < results.length; index += 1) {
             const settled = results[index]!;
             const runtime = refreshTargets[index]!;
+            const desired = desiredStates[index]!;
             if (settled.status === 'fulfilled') {
               refreshed += settled.result.refreshed;
               failed += settled.result.failed;
@@ -886,7 +937,12 @@ export function createExtensionsController(
                   error: `${settled.result.failed} session refresh(es) failed`,
                 });
               } else if (options.sessionIds === undefined) {
-                options.onRuntimeReconciled?.(runtime, committedGeneration);
+                options.onRuntimeReconciled?.(
+                  runtime,
+                  desired.desiredGeneration,
+                  desired.desiredManifestRevision,
+                  desired.storeGeneration,
+                );
               }
             } else {
               failed += 1;
@@ -1038,19 +1094,32 @@ export function createExtensionsController(
               0,
               500,
             );
+          const postCommitRuntime =
+            targetRuntime ??
+            (Array.isArray(options.refreshRuntimes)
+              ? options.refreshRuntimes[0]
+              : undefined);
+          const postCommitWorkspace = {
+            ...(postCommitRuntime
+              ? { workspaceId: postCommitRuntime.workspaceId }
+              : {}),
+            workspaceCwd: postCommitRuntime?.workspaceCwd ?? operationWorkspace,
+          };
           const warnings: NonNullable<ExtensionOperationStatus['warnings']> = [
             ...commitWarnings,
             {
-              workspaceCwd: boundWorkspace,
+              ...postCommitWorkspace,
               code: 'post_commit_failed',
               error,
             },
           ];
           try {
-            workspace.invalidateWorkspaceSkillsStatus();
+            (
+              postCommitRuntime?.workspaceService ?? workspace
+            ).invalidateWorkspaceSkillsStatus();
           } catch (invalidationError) {
             warnings.push({
-              workspaceCwd: boundWorkspace,
+              ...postCommitWorkspace,
               code: 'status_invalidation_failed',
               error: sanitizeDaemonMessage(
                 invalidationError instanceof Error
@@ -1068,7 +1137,9 @@ export function createExtensionsController(
             warnings,
           });
           try {
-            bridge.broadcastExtensionsChanged({
+            (
+              postCommitRuntime?.bridge ?? operationBridge
+            ).broadcastExtensionsChanged({
               ...(mutationEvent
                 ? bridgeMutationEvent(mutationEvent)
                 : {
@@ -1092,7 +1163,7 @@ export function createExtensionsController(
           }
           try {
             writeStderrLine(
-              `mariadb-shell-agent serve: [${boundWorkspace}] extensions ${operation}: ${error}`,
+              `mariadb-shell-agent serve: [${operationWorkspace}] extensions ${operation}: ${error}`,
             );
           } catch {
             // Keep queued background work from surfacing as unhandledRejection.
@@ -1107,7 +1178,7 @@ export function createExtensionsController(
           ...(code ? { code } : {}),
         });
         try {
-          bridge.broadcastExtensionsChanged({
+          operationBridge.broadcastExtensionsChanged({
             status: 'failed',
             ...(failureContext.source
               ? { source: redactExtensionDisplaySource(failureContext.source) }
@@ -1119,7 +1190,7 @@ export function createExtensionsController(
           });
         } catch (broadcastErr) {
           writeStderrLine(
-            `mariadb-shell-agent serve: [${boundWorkspace}] extensions ${operation}: failed to broadcast failure: ${sanitizeDaemonMessage(
+            `mariadb-shell-agent serve: [${operationWorkspace}] extensions ${operation}: failed to broadcast failure: ${sanitizeDaemonMessage(
               broadcastErr instanceof Error
                 ? broadcastErr.message
                 : String(broadcastErr),
@@ -1128,7 +1199,7 @@ export function createExtensionsController(
         }
         try {
           writeStderrLine(
-            `mariadb-shell-agent serve: [${boundWorkspace}] extensions ${operation}: background task failed: ${message}`,
+            `mariadb-shell-agent serve: [${operationWorkspace}] extensions ${operation}: background task failed: ${message}`,
           );
         } catch {
           // Keep queued background work from surfacing as unhandledRejection.

@@ -1,5 +1,18 @@
 {
-  "mariadb-shell-agent.copyMessage.title": "Copy Message",
-  "mariadb-shell-agent.copyAllMessages.title": "Copy All Messages",
-  "mariadb-shell-agent.copyLastReply.title": "Copy Last Reply"
+  "qwenCode.displayName": "MariaDB Shell Agent Companion",
+  "qwenCode.description": "Enable MariaDB Shell Agent with direct access to your VS Code workspace.",
+  "qwenCode.command.acceptDiff": "MariaDB Shell Agent: Accept Current Diff",
+  "qwenCode.command.closeDiff": "MariaDB Shell Agent: Close Diff Editor",
+  "qwenCode.command.run": "MariaDB Shell Agent: Run",
+  "qwenCode.command.showNotices": "MariaDB Shell Agent: View Third-Party Notices",
+  "qwenCode.command.open": "MariaDB Shell Agent: Open",
+  "qwenCode.command.auth": "MariaDB Shell Agent: Auth",
+  "qwenCode.command.logout": "MariaDB Shell Agent: Logout",
+  "qwenCode.command.upgrade": "MariaDB Shell Agent: Upgrade",
+  "qwenCode.command.focusChat": "MariaDB Shell Agent: Focus Chat View",
+  "qwenCode.command.newConversation": "MariaDB Shell Agent: New Conversation",
+  "qwenCode.command.showLogs": "MariaDB Shell Agent: Show Logs",
+  "qwenCode.copyMessage.title": "Copy Message",
+  "qwenCode.copyAllMessages.title": "Copy All Messages",
+  "qwenCode.copyLastReply.title": "Copy Last Reply"
 }

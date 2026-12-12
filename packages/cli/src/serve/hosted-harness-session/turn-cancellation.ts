@@ -35,7 +35,10 @@ import {
   type HostedFileHistoryRecord,
   readHostedFileHistory,
 } from '../hosted-file-history.js';
-import { hostedHookOccurrenceId } from '../hosted-hook-session.js';
+import {
+  hostedHookOccurrenceId,
+  readHostedHookInput,
+} from '../hosted-hook-session.js';
 import { wakeHasPriorAttempt } from '../hosted-monitor-wake.js';
 import { answerCommittedTurnCalls } from '../hosted-runtime-recovery.js';
 import { resolveHostedAction } from '../hosted-tool-approval.js';
@@ -109,7 +112,7 @@ async function readHookInput(
 ): Promise<Record<string, unknown> | null> {
   try {
     return object(
-      JSON.parse((await session.managed.resources.read(ref)).toString()),
+      await readHostedHookInput<unknown>(session.managed.resources, ref),
     );
   } catch {
     return null;
@@ -407,6 +410,7 @@ export async function settleCancelledHarnessTurn(
       },
     }),
   );
+  session.eventIngests?.get(promptId)?.wake();
 }
 
 // True when a cancellation takeover may settle this park without ever
@@ -583,6 +587,7 @@ export async function settleCancelledHookTurn(
         },
       ),
     );
+    session.eventIngests?.get(promptId)?.wake();
     liftRecoveryBlock(session);
   } finally {
     session.hooksBusy = false;
@@ -689,6 +694,7 @@ export function runSettleProjection(
           },
         }),
       );
+      session.eventIngests?.get(promptId)?.wake();
       if (brokerOptions) await retryHostedCleanup(session, brokerOptions);
     });
     liftRecoveryBlock(session);

@@ -18,9 +18,9 @@
  * go to stderr. The daemon spawns it as `mariadb-shell-agent agents session-send-mcp`,
  * which cli.ts routes straight here before normal startup (no settings,
  * banners or update checks, nothing HOME-dependent: Codex starts MCP servers
- * with a minimal environment). This module stays light because config.ts
- * registers the command on every start; the MCP SDK and zod load from
- * `session-send-mcp-server.ts` only when the command runs.
+ * with a minimal environment). This module stays light because
+ * parse-arguments.ts registers the command on every start; the MCP SDK and zod
+ * load from `session-send-mcp-server.ts` only when the command runs.
  */
 
 import type { Argv, CommandModule } from 'yargs';

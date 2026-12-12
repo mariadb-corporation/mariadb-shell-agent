@@ -17,6 +17,7 @@ import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import { ToolErrorType } from './tool-error.js';
 import { createMockWorkspaceContext } from '../test-utils/mockWorkspaceContext.js';
 import { shortenPath } from '../utils/paths.js';
+import { runWithToolCallSource } from '../code-mode/tool-call-runtime.js';
 
 describe('LSTool', () => {
   let lsTool: LSTool;
@@ -27,6 +28,8 @@ describe('LSTool', () => {
 
   const run = (params: LSToolParams, tool = lsTool) =>
     tool.build(params).execute(abortSignal);
+  const runNested = (params: LSToolParams, tool = lsTool) =>
+    runWithToolCallSource({ kind: 'code_mode' }, () => run(params, tool));
   const toolWith = (overrides: object) =>
     new LSTool({ ...mockConfig, ...overrides } as unknown as Config);
   async function writeFiles(dir: string, files: Record<string, string>) {
@@ -181,6 +184,7 @@ describe('LSTool', () => {
       expect(result.llmContent).toContain('[DIR] subdir');
       expect(result.llmContent).toContain('file1.txt');
       expect(result.returnDisplay).toBe('Listed 2 item(s)');
+      expect(result.codeModeData).toBeUndefined();
     });
 
     it('should list files from secondary workspace directory', async () => {
@@ -201,6 +205,39 @@ describe('LSTool', () => {
 
       expect(result.llmContent).toBe(`Directory ${emptyDir} is empty.`);
       expect(result.returnDisplay).toBe('Directory is empty.');
+      expect((await runNested({ path: emptyDir })).codeModeData).toEqual({
+        entries: [],
+        truncated: false,
+      });
+    });
+
+    it('returns only filtered and displayed directory entries to a cell', async () => {
+      await fs.mkdir(path.join(tempRootDir, 'z-dir'));
+      await writeFiles(tempRootDir, {
+        '.mariadb-shell-agentignore': 'hidden.txt',
+        'a-file': '',
+        'b-file': '',
+        'hidden.txt': '',
+      });
+      const params = {
+        path: tempRootDir,
+        ignore: ['.mariadb-shell-agentignore'],
+      };
+      const limited = toolWith({ getTruncateToolOutputLines: () => 2 });
+      const direct = await run(params, limited);
+      const nested = await runNested(params, limited);
+      expect(nested).toEqual({
+        ...direct,
+        codeModeData: {
+          entries: [
+            { name: 'z-dir', isDirectory: true },
+            { name: 'a-file', isDirectory: false },
+          ],
+          truncated: true,
+        },
+      });
+      const filtered = await runNested({ path: tempRootDir, ignore: ['*'] });
+      expect(filtered.codeModeData).toEqual({ entries: [], truncated: false });
     });
 
     it('should respect ignore patterns', async () => {
@@ -373,6 +410,10 @@ describe('LSTool', () => {
       expect(result.llmContent).toContain('file1.txt');
       expect(result.llmContent).not.toContain('problematic.txt');
       expect(result.returnDisplay).toBe('Listed 1 item(s)');
+      expect((await runNested({ path: tempRootDir })).codeModeData).toEqual({
+        entries: [{ name: 'file1.txt', isDirectory: false }],
+        truncated: true,
+      });
 
       statSpy.mockRestore();
     });

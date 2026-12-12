@@ -24,6 +24,7 @@ import { LOOP_INPUT_SOURCE } from '../hosted-loop-session.js';
 import { wakeHasPriorAttempt } from '../hosted-monitor-wake.js';
 import {
   answerCommittedTurnCalls,
+  type HostedRuntimeStop,
   isDurableBlockedVerdict,
   originalRuntimeBroker,
   RecoveryDeclined,
@@ -373,6 +374,7 @@ export async function settleCrashedWakeTurnAftermath(params: {
           (item) => item.outcomeSource === 'runtime',
         );
         let broker: HostedWorkspaceBroker | undefined;
+        let stopped: HostedRuntimeStop | undefined;
         if (runtimeItems.some((item) => item.state === 'in_progress')) {
           // The same cross-retry honesty carry the takeover cancel drive
           // keeps: a stop that counted unobserved ids must hand them to the
@@ -418,7 +420,7 @@ export async function settleCrashedWakeTurnAftermath(params: {
             // block below still completes what the lease owes.
             if (adopted) {
               try {
-                const stopped = await stopParkedRuntimeExecutions({
+                stopped = await stopParkedRuntimeExecutions({
                   session: session.managed,
                   promptId: turnId,
                   brokerOptions,
@@ -454,6 +456,7 @@ export async function settleCrashedWakeTurnAftermath(params: {
                 cwd,
                 promptId: turnId,
                 unobserved: carried,
+                settledResults: stopped?.settledResults,
                 broker,
                 shell: session.shell,
               });
@@ -598,6 +601,7 @@ export async function settleCrashedWakeTurnAftermath(params: {
             endedAt: Date.now(),
           },
         });
+        session.eventIngests?.get(turnId)?.wake();
         break;
       } catch (cause) {
         if (!(cause instanceof SessionTranscriptChangedError)) throw cause;

@@ -1,10 +1,23 @@
 /**
  * @license
  * Copyright 2025 Google LLC
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
 import { beforeEach, vi } from 'vitest';
+
+// A self-hosted runner operated from a mariadb-shell-agent session inherits its stamps, and
+// test:scripts runs this suite right after the standalone regression in the
+// same job. They hijack the production wrapper's --version fast path and
+// inject preloads; scripts/test-standalone-runtimes.mjs clears the same keys.
+for (const key of [
+  'NODE_OPTIONS',
+  'BUN_OPTIONS',
+  'CLI_VERSION',
+  'QWEN_CODE_RELAUNCH_ARGS',
+])
+  delete process.env[key];
 
 vi.mock('fs', async () => {
   const actual = await vi.importActual<typeof import('fs')>('fs');

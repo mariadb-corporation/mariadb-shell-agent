@@ -121,7 +121,7 @@ describe('GitWorktreeService.createUserWorktree() — carryDirtyState', () => {
     const result = await service.createUserWorktree(slug, 'main', {
       carryDirtyState,
     });
-    expect(result.success).toBe(true);
+    if (!result.success) throw new Error(result.error);
     return result.worktree!;
   }
 

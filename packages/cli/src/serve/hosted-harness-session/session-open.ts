@@ -47,6 +47,7 @@ import {
   sanitizeDaemonLogLine,
   writeStderrLineSafe,
 } from '../../utils/stdioHelpers.js';
+import { isServeDebugMode } from '../debug-mode.js';
 import {
   hostedApprovalResumeShapeRefusal,
   hostedCommandStepResumeShapeRefusal,
@@ -55,7 +56,9 @@ import {
   type HostedAgentDefinition,
   HostedModelUnavailableError,
   parseHostedAgentDefinition,
+  parseHostedInstructionsRef,
   readHostedAgentInstructions,
+  readHostedInstructions,
   sameHostedAgentDefinition,
 } from '../hosted-agent-definition.js';
 import {
@@ -148,6 +151,7 @@ import {
   readHostedSkills,
   sameSessionSkillsRef,
 } from '../hosted-skill-catalog.js';
+import { readHostedSkillActivations } from '../hosted-skill-grants.js';
 import { HostedTeamSession } from '../hosted-team-session.js';
 import {
   hostedApprovalDefinition,
@@ -156,6 +160,13 @@ import {
   readHostedApprovalDefinition,
 } from '../hosted-tool-approval.js';
 import { hasHostedCleanupDebt } from '../hosted-turn-cleanup.js';
+import {
+  finishHostedOpenTiming,
+  hostedTurnStoreFetch,
+  markHostedOpen,
+  runHostedOpenTiming,
+  timedHostedJournalStore,
+} from '../hosted-turn-timing.js';
 import {
   HostedWorkspaceBroker,
   type HostedWorkspaceBrokerOptions,
@@ -180,6 +191,10 @@ import {
   isHostedWorkspaceShellProfile,
   isRetryableWorkspaceAcquisition,
 } from '../hosted-workspace-tool-turn.js';
+import {
+  CONFINED_SHELL_PROFILE,
+  CONFINEMENT_DENIED,
+} from '../managed-private-root.js';
 import {
   extensionBootstrapIncomplete,
   type HostedExtensionsManager,
@@ -287,7 +302,7 @@ export function registerHostedSessionOpenRoutes({
     | 'cleanupOriginalRecovery'
   >;
   extensionsManager: HostedExtensionsManager;
-}): void {
+}): { freeColdOpenSlots: () => number } {
   const { suspensions, dropSuspension, armFor, noteActivity } = suspension;
   const {
     refusedAdoptions,
@@ -311,6 +326,7 @@ export function registerHostedSessionOpenRoutes({
     suspensionStats.coldOpens += 1;
     suspensionStats.coldOpenTotalMs += totalMs;
     suspensionStats.coldOpenStoreMs += storeMs;
+    finishHostedOpenTiming('ended', res.statusCode);
   };
 
   // E2E fault injection only (QWEN_E2E_DROP_LOAD_REPLY=<sessionId>, set by the
@@ -453,6 +469,14 @@ export function registerHostedSessionOpenRoutes({
       body?.['toolProfile'] ??
       (!create ? sessions.get(req.params['id']!)?.toolProfile : undefined);
     if (
+      requestedProfile === CONFINED_SHELL_PROFILE &&
+      (!contract.lifecycleV2Profiles?.includes(CONFINED_SHELL_PROFILE) ||
+        hasHostedExternalExcludedOptions(body, requestedProfile) ||
+        ((create || body?.['foregroundOnly'] !== undefined) &&
+          body?.['foregroundOnly'] !== true))
+    )
+      return error(res, 409, CONFINEMENT_DENIED);
+    if (
       requestedProfile === HOSTED_WORKSPACE_EXTERNAL_FILES_PROFILE &&
       (!contract.features?.includes(HOSTED_WORKSPACE_EXTERNAL_FILES_PROFILE) ||
         contract.lifecycleProtocolVersion !== 1 ||
@@ -509,12 +533,29 @@ export function registerHostedSessionOpenRoutes({
     let modelConfigDigest: string | undefined;
     let memoryStoreId: string | undefined;
     let sessionSkillsRef: ManagedSessionDurableRef | undefined;
+    let workspaceInstructionsRef: ManagedSessionDurableRef | undefined;
+    let userInstructionsRef: ManagedSessionDurableRef | undefined;
     try {
       modelConfigDigest = parseHostedModelConfigDigest(
         body?.['modelConfigDigest'],
       );
       memoryStoreId = parseHostedMemoryStoreId(body?.['memoryStoreId']);
       sessionSkillsRef = parseSessionSkillsRef(body?.['sessionSkillsRef']);
+      // Pinned once at creation; reopen and takeover read the saved copies.
+      if (
+        !create &&
+        (body?.['workspaceInstructionsRef'] !== undefined ||
+          body?.['userInstructionsRef'] !== undefined)
+      )
+        throw new Error('Instruction references are creation-only.');
+      workspaceInstructionsRef = parseHostedInstructionsRef(
+        body?.['workspaceInstructionsRef'],
+        'workspace',
+      );
+      userInstructionsRef = parseHostedInstructionsRef(
+        body?.['userInstructionsRef'],
+        'user',
+      );
       agentDefinition = parseHostedAgentDefinition(
         body?.['agentDefinition'],
         create,
@@ -602,6 +643,7 @@ export function registerHostedSessionOpenRoutes({
         toolProfile !== HOSTED_WORKSPACE_FILE_PROFILE &&
         toolProfile !== HOSTED_WORKSPACE_EXTERNAL_FILES_PROFILE &&
         !isHostedWorkspaceExternalShellProfile(toolProfile) &&
+        toolProfile !== CONFINED_SHELL_PROFILE &&
         toolProfile !== 'hosted-workspace-shell/1') ||
         (create && toolProfile === undefined) ||
         body?.['mcpServers'] !== undefined ||
@@ -671,6 +713,13 @@ export function registerHostedSessionOpenRoutes({
             body?.['approvalTimeoutMs'],
           )
         : undefined;
+    if (
+      create &&
+      toolProfile === CONFINED_SHELL_PROFILE &&
+      approval?.mode !== 'default' &&
+      approval?.mode !== 'auto-edit'
+    )
+      return error(res, 409, CONFINEMENT_DENIED);
     if (create && toolProfile !== undefined && !approval) {
       error(res, 400, 'invalid_hosted_approval');
       return;
@@ -718,7 +767,8 @@ export function registerHostedSessionOpenRoutes({
         if (
           placement.instanceId !== contract.instanceId ||
           placement.bootId !== contract.bootId ||
-          store.allowInsecureHttp === true ||
+          (store.allowInsecureHttp === true &&
+            store.baseUrl !== options?.insecureSessionStoreOrigin) ||
           !store.writerToken
         )
           throw new Error('Harness placement does not name this owner.');
@@ -787,6 +837,7 @@ export function registerHostedSessionOpenRoutes({
           toolProfile !== HOSTED_WORKSPACE_FILE_PROFILE &&
           toolProfile !== HOSTED_WORKSPACE_EXTERNAL_FILES_PROFILE &&
           !isHostedWorkspaceExternalShellProfile(toolProfile) &&
+          toolProfile !== CONFINED_SHELL_PROFILE &&
           toolProfile !== 'hosted-workspace-shell/1'))
     ) {
       error(res, 409, 'hosted_tool_profile_conflict');
@@ -840,6 +891,8 @@ export function registerHostedSessionOpenRoutes({
       const definition = resident.definition;
       if (
         ![
+          HOSTED_WORKSPACE_FILE_PROFILE,
+          HOSTED_WORKSPACE_FILE_PROFILE_V3,
           'hosted-workspace-shell/1',
           HOSTED_WORKSPACE_SHELL_PROFILE_V3,
           'hosted-workspace-shell/4',
@@ -1276,11 +1329,14 @@ export function registerHostedSessionOpenRoutes({
     // apart from the Broker acquire, which is idempotent under the same
     // Runtime Session identity. A passive load takes the stricter resident
     // path below, which validates the store and the tool profile first.
-    if (resident !== undefined && driveRecovery && !passiveRecovery) {
-      if (resident.hooks) {
-        error(res, 409, 'hosted_session_already_attached');
-        return;
-      }
+    // A claim load already ran the Hook recovery lane. Its resident reply
+    // goes through the profile checks below without rerunning those effects.
+    if (
+      resident !== undefined &&
+      driveRecovery &&
+      !passiveRecovery &&
+      !resident.hooks
+    ) {
       const parked = unsettledPromptId(resident);
       if (parked === undefined) {
         // No single parked Turn: the first load's answer still holds, so the
@@ -1572,8 +1628,8 @@ export function registerHostedSessionOpenRoutes({
           error(res, 409, 'hosted_turn_recovery_required', 'inputs_unsettled');
           return;
         }
-        if (parked) {
-          if (!resident.toolProfile || !brokerOptions || resident.hooks) {
+        if (parked && !resident.hooks) {
+          if (!resident.toolProfile || !brokerOptions) {
             error(
               res,
               409,
@@ -1706,6 +1762,7 @@ export function registerHostedSessionOpenRoutes({
         ...(store.allowInsecureHttp === undefined
           ? {}
           : { allowInsecureHttp: store.allowInsecureHttp }),
+        ...(isServeDebugMode() ? { fetchFn: hostedTurnStoreFetch } : {}),
       });
     } catch (cause) {
       debugLogger.warn('managed session store descriptor refused:', cause);
@@ -1729,6 +1786,7 @@ export function registerHostedSessionOpenRoutes({
     coldOpensInFlight += 1;
     res.locals['coldOpenSlot'] = true;
     res.locals['coldOpenStart'] = Date.now();
+    markHostedOpen('slot');
     openings.inFlight.add(sessionId);
     let managed: ManagedSession | undefined;
     try {
@@ -1752,6 +1810,10 @@ export function registerHostedSessionOpenRoutes({
                     : {}),
                   ...(initialSelection ? { initialSelection } : {}),
                   ...(sessionSkillsRef ? { sessionSkillsRef } : {}),
+                  ...(workspaceInstructionsRef
+                    ? { workspaceInstructionsRef }
+                    : {}),
+                  ...(userInstructionsRef ? { userInstructionsRef } : {}),
                   ...(toolProfile ? { toolProfile } : {}),
                   ...(foregroundOnly ? { foregroundOnly: true } : {}),
                   ...(mcpServers ? { mcpServers } : {}),
@@ -1797,17 +1859,24 @@ export function registerHostedSessionOpenRoutes({
         version: 'hosted-harness/1',
         workerId: contract.bootId,
         activationLeaseDurationMs: store.leaseDurationMs,
-        journalStore: stores.journalStore,
+        journalStore: isServeDebugMode()
+          ? timedHostedJournalStore(stores.journalStore)
+          : stores.journalStore,
         resourceStore: stores.resourceStore,
         ...(refs
           ? { create: refs, requireNew: true }
           : { retainVerifiedResources: true }),
       });
       res.locals['coldOpenStoreMs'] = Date.now() - storeRecoveryStart;
-      if (stores.supportsModelDiagnostics?.())
+      markHostedOpen('recovered');
+      if (stores.supportsModelDiagnostics?.()) {
         await enableManagedSessionDiagnostics(managed);
-      if (stores.supportsExecutionDiagnostics?.())
+        markHostedOpen('sessionDiagnostics');
+      }
+      if (stores.supportsExecutionDiagnostics?.()) {
         await enableManagedExecutionDiagnostics(managed);
+        markHostedOpen('executionDiagnostics');
+      }
       if (!acceptingWork()) {
         await managed.close();
         error(res, 409, 'hosted_harness_quiescing');
@@ -1880,6 +1949,8 @@ export function registerHostedSessionOpenRoutes({
       let savedAgentDefinition: HostedAgentDefinition | undefined;
       let savedSessionSkillsRef: ManagedSessionDurableRef | undefined;
       let skills: HostedSkillCatalog | undefined;
+      let workspaceInstructions: string | undefined;
+      let userInstructions: string | undefined;
       try {
         if (
           parseHostedModelConfigDigest(definition?.['modelConfigDigest']) !==
@@ -1906,6 +1977,20 @@ export function registerHostedSessionOpenRoutes({
           savedAgentDefinition,
           managed.resources,
         );
+        workspaceInstructions = await readHostedInstructions(
+          parseHostedInstructionsRef(
+            definition?.['workspaceInstructionsRef'],
+            'workspace',
+          ),
+          managed.resources,
+        );
+        userInstructions = await readHostedInstructions(
+          parseHostedInstructionsRef(
+            definition?.['userInstructionsRef'],
+            'user',
+          ),
+          managed.resources,
+        );
         const effectiveSkillsRef =
           savedSessionSkillsRef ?? savedAgentDefinition?.skillsRef;
         if (effectiveSkillsRef)
@@ -1918,6 +2003,16 @@ export function registerHostedSessionOpenRoutes({
         return;
       }
       const savedProfile = definition?.['toolProfile'];
+      if (
+        savedProfile === CONFINED_SHELL_PROFILE &&
+        (!contract.lifecycleV2Profiles?.includes(CONFINED_SHELL_PROFILE) ||
+          hasHostedExternalExcludedOptions(definition, savedProfile) ||
+          definition?.['foregroundOnly'] !== true ||
+          hasHostedExternalExcludedOptions(body, savedProfile))
+      ) {
+        await managed.close();
+        return error(res, 409, CONFINEMENT_DENIED);
+      }
       if (
         (definition?.['foregroundOnly'] !== undefined &&
           typeof definition['foregroundOnly'] !== 'boolean') ||
@@ -1998,6 +2093,7 @@ export function registerHostedSessionOpenRoutes({
           ((toolProfile !== HOSTED_WORKSPACE_FILE_PROFILE &&
             toolProfile !== HOSTED_WORKSPACE_EXTERNAL_FILES_PROFILE &&
             !isHostedWorkspaceExternalShellProfile(toolProfile) &&
+            toolProfile !== CONFINED_SHELL_PROFILE &&
             toolProfile !== 'hosted-workspace-shell/1') ||
             mcpServers !== undefined ||
             hookCatalog !== undefined ||
@@ -2070,6 +2166,9 @@ export function registerHostedSessionOpenRoutes({
           ? { sessionSkillsRef: savedSessionSkillsRef }
           : {}),
         ...(skills ? { skills } : {}),
+        // The Session's pinned layers are known before any Turn starts.
+        workspaceContext: workspaceInstructions ?? '',
+        ...(userInstructions ? { userInstructions } : {}),
         clientId: randomUUID(),
         cwd,
         streams: new Set(),
@@ -2158,7 +2257,12 @@ export function registerHostedSessionOpenRoutes({
             ).toString('utf8'),
           ),
         );
-      if ((externalFiles || externalShell) && hasExtensionConfiguration) {
+      if (
+        (externalFiles ||
+          externalShell ||
+          toolProfile === CONFINED_SHELL_PROFILE) &&
+        hasExtensionConfiguration
+      ) {
         await managed.close();
         return error(res, 409, 'hosted_tool_profile_conflict');
       }
@@ -2272,7 +2376,11 @@ export function registerHostedSessionOpenRoutes({
             (name) =>
               (agent.tools && !agent.tools.includes(name)) ||
               agent.disallowedTools?.includes(name),
-          )
+          ) ||
+          (agent.maxTurns !== undefined &&
+            (typeof agent.maxTurns !== 'number' ||
+              !Number.isSafeInteger(agent.maxTurns) ||
+              agent.maxTurns <= 0))
         )
           throw new Error('Child extension descriptor changed.');
         session.extensionAgentTools = descriptor.toolNames;
@@ -2280,6 +2388,8 @@ export function registerHostedSessionOpenRoutes({
           agent.systemPrompt,
           descriptor.pin.extensionId,
         );
+        if (agent.maxTurns !== undefined)
+          session.extensionAgentMaxTurns = agent.maxTurns;
         session.extensionAgentPins = source.packages.map((entry) => entry.pin);
         if (!passiveRecovery)
           await extensionManagement.bootstrap(
@@ -2350,6 +2460,7 @@ export function registerHostedSessionOpenRoutes({
           extensionBundle,
           await extensionManagement.packages(extensionBundle),
         );
+      session.skillActivations = await readHostedSkillActivations(managed);
       if (session.extensionAgentPrompt)
         session.extensionContext = `${session.extensionContext ?? ''}\n\n${session.extensionAgentPrompt}`;
       if (extensionManagement?.pending) session.blocked = true;
@@ -3516,15 +3627,19 @@ export function registerHostedSessionOpenRoutes({
   };
 
   app.post('/session', (req, res) => {
-    void open(req, res, true).finally(() => releaseColdOpenSlot(res));
+    runHostedOpenTiming(req.body?.['sessionId'], () => {
+      void open(req, res, true).finally(() => releaseColdOpenSlot(res));
+    });
   });
   app.post('/session/:id/load', (req, res) => {
     let held: HostedSession | undefined;
-    void open(req, res, false, (session) => {
-      held = session;
-    }).finally(() => {
-      if (held) held.hooksBusy = false;
-      releaseColdOpenSlot(res);
+    runHostedOpenTiming(req.params['id'], () => {
+      void open(req, res, false, (session) => {
+        held = session;
+      }).finally(() => {
+        if (held) held.hooksBusy = false;
+        releaseColdOpenSlot(res);
+      });
     });
   });
 
@@ -3717,4 +3832,8 @@ export function registerHostedSessionOpenRoutes({
       return error(res, 409, 'session_context_busy');
     next();
   });
+
+  return {
+    freeColdOpenSlots: () => Math.max(0, coldOpenLimit - coldOpensInFlight),
+  };
 }

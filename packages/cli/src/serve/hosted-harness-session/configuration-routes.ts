@@ -84,9 +84,10 @@ export function selectExtensionCatalog(
   packages: readonly HostedExtensionPackage[],
 ): void {
   session.baseSkills ??= session.skills ?? new HostedSkillCatalog([]);
-  session.skills = extensionSkillCatalog(session.baseSkills, packages);
+  session.skills = extensionSkillCatalog(session.baseSkills, packages, bundle);
   session.extensionBundle = bundle;
   session.extensionPackages = packages;
+  session.skillGrantAuthorization = undefined;
   session.extensionContext = packages
     .flatMap((entry) =>
       entry.contributions.context.map(
@@ -100,6 +101,7 @@ export function selectExtensionCatalog(
 function extensionSkillCatalog(
   base: HostedSkillCatalog | undefined,
   packages: readonly HostedExtensionPackage[],
+  bundle?: ManagedExtensionEffectiveBundle,
 ): HostedSkillCatalog {
   const agents = packages.flatMap((entry) =>
     entry.contributions.agents.map((agent) => agent.name),
@@ -109,11 +111,14 @@ function extensionSkillCatalog(
   return new HostedSkillCatalog(
     [
       ...(base?.entries() ?? []),
-      ...packages.flatMap((entry) =>
-        entry.contributions.skills.map((skill) =>
-          managedSkillCatalogEntry(skill, entry.extensionId),
-        ),
-      ),
+      ...packages.flatMap((entry) => {
+        const pin = bundle?.packages.find(
+          (member) => member.pin.extensionId === entry.extensionId,
+        )?.pin;
+        return entry.contributions.skills.map((skill) =>
+          managedSkillCatalogEntry(skill, entry.extensionId, pin),
+        );
+      }),
     ],
     packages.flatMap((entry) =>
       entry.contributions.commands.map((command) => ({
@@ -134,6 +139,7 @@ export function extensionAgentsOf(session: HostedSession) {
     return entry.contributions.agents.map((agent) => ({
       name: agent.name,
       ...(agent.model ? { model: agent.model } : {}),
+      ...(agent.approvalMode ? { approvalMode: agent.approvalMode } : {}),
       ...(agent.tools ? { tools: agent.tools } : {}),
       ...(agent.disallowedTools
         ? { disallowedTools: agent.disallowedTools }

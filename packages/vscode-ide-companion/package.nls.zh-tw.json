@@ -1,0 +1,18 @@
+{
+  "qwenCode.displayName": "MariaDB Shell Agent 擴充功能",
+  "qwenCode.description": "在 VS Code 工作區中直接使用 MariaDB Shell Agent。",
+  "qwenCode.command.acceptDiff": "MariaDB Shell Agent: 接受目前差異",
+  "qwenCode.command.closeDiff": "MariaDB Shell Agent: 關閉差異編輯器",
+  "qwenCode.command.run": "MariaDB Shell Agent: 執行",
+  "qwenCode.command.showNotices": "MariaDB Shell Agent: 檢視第三方聲明",
+  "qwenCode.command.open": "MariaDB Shell Agent: 開啟",
+  "qwenCode.command.auth": "MariaDB Shell Agent: 登入",
+  "qwenCode.command.logout": "MariaDB Shell Agent: 登出",
+  "qwenCode.command.upgrade": "MariaDB Shell Agent: 升級",
+  "qwenCode.command.focusChat": "MariaDB Shell Agent: 聚焦聊天檢視",
+  "qwenCode.command.newConversation": "MariaDB Shell Agent: 新增對話",
+  "qwenCode.command.showLogs": "MariaDB Shell Agent: 顯示日誌",
+  "qwenCode.copyMessage.title": "複製訊息",
+  "qwenCode.copyAllMessages.title": "複製全部訊息",
+  "qwenCode.copyLastReply.title": "複製最後回覆"
+}

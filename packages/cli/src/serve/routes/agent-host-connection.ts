@@ -177,6 +177,7 @@ export function registerAgentHostRuntimeRoutes(
       const { recorded } = await startAgentHostConnection({
         bridge: runtime.bridge,
         workspaceCwd: runtime.workspaceCwd,
+        localWorkspaceId: runtime.workspaceId,
         serverUrl: url,
         workspaceId: input.workspaceId,
         enrollmentToken: input.enrollmentToken,

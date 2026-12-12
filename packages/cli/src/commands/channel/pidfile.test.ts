@@ -125,7 +125,13 @@ vi.mock('proper-lockfile', () => ({
   },
 }));
 
-vi.mock('@qwen-code/qwen-code-core', () => {
+vi.mock('@qwen-code/qwen-code-core/config/storage.js', () => ({
+  Storage: {
+    getGlobalQwenDir: () => mockGlobalQwenDir,
+  },
+}));
+
+vi.mock('@qwen-code/qwen-code-core/utils/process-liveness.js', () => {
   // Core builds every token from the boot id, so an unreadable boot id makes
   // each read return null and degrades `isSameProcess` to a plain liveness
   // check (process-liveness.ts). Model that coupling, not a stricter one.
@@ -137,9 +143,6 @@ vi.mock('@qwen-code/qwen-code-core', () => {
         : processIdentity.currentToken;
 
   return {
-    Storage: {
-      getGlobalQwenDir: () => mockGlobalQwenDir,
-    },
     readProcStartToken: () => nextToken(),
     readLocalBootId: () => processIdentity.localBootId,
     readPidNamespaceId: () =>

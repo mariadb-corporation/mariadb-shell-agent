@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { runWithToolCallSource } from '../code-mode/tool-call-runtime.js';
 import {
   describe,
   it,
@@ -592,7 +593,10 @@ describe('WriteFileTool', () => {
       const filePath = p('execute_new_file.txt');
       const proposedContent = 'Proposed new content for execute.';
 
-      const result = await confirmAndRun(filePath, proposedContent);
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        confirmAndRun(filePath, proposedContent),
+      );
+      expect(result.codeModeData).toEqual({ fields: { created: true } });
 
       expect(result.llmContent).toMatch(CREATED);
       expect(mockFileHistoryService.trackEdit).toHaveBeenCalledWith(filePath);
@@ -825,7 +829,10 @@ describe('WriteFileTool', () => {
       const proposedContent = 'Proposed overwrite for execute.';
       const filePath = seeded('execute_existing_file.txt', initialContent);
 
-      const result = await confirmAndRun(filePath, proposedContent);
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        confirmAndRun(filePath, proposedContent),
+      );
+      expect(result.codeModeData).toEqual({ fields: { created: false } });
 
       expect(result.llmContent).toMatch(/Successfully overwrote file/);
       expect(await readBack(filePath)).toBe(proposedContent);

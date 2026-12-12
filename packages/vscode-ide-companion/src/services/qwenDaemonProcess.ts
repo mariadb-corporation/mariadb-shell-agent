@@ -7,6 +7,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { getCliNodeExecutable } from '../utils/nodeRuntime.js';
 
 export interface QwenDaemonRuntime {
   baseUrl: string;
@@ -76,7 +77,7 @@ export class QwenDaemonProcess {
     const token = randomBytes(32).toString('hex');
     this.startup = new Promise<QwenDaemonRuntime>((resolve, reject) => {
       const child = spawn(
-        process.execPath,
+        getCliNodeExecutable(workspaceCwd),
         [
           cliEntryPath,
           'serve',

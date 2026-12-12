@@ -39,6 +39,7 @@ import {
   MAX_ARCHIVE_EXPANDED_BYTES,
 } from './archive-safety.js';
 import type { ExtensionInstallMetadata } from '../config/config.js';
+import { parseMaxTurns } from '../subagents/agent-frontmatter-schema.js';
 import { parseManagedMcpRecipe } from './managed-mcp-recipe.js';
 
 export const MANAGED_PACKAGE_COMPILER_VERSION = 1;
@@ -72,6 +73,7 @@ export interface ManagedPackageSkill {
   assetDirectory: string;
   model_invocable: boolean;
   user_invocable: boolean;
+  allowedTools?: string[];
 }
 export interface ManagedPackageCommand {
   name: string;
@@ -80,6 +82,60 @@ export interface ManagedPackageCommand {
   argumentHint?: string;
   modelInvocable: boolean;
 }
+export const MANAGED_SUBAGENT_APPROVAL_MODES = [
+  'plan',
+  'default',
+  'auto-edit',
+  'auto',
+  'yolo',
+  'bubble',
+] as const;
+
+export type ManagedSubagentApprovalMode =
+  (typeof MANAGED_SUBAGENT_APPROVAL_MODES)[number];
+
+export type ManagedChildApprovalMode = 'default' | 'auto-edit' | 'yolo';
+
+const SUBAGENT_APPROVAL_MODES = new Set<string>(
+  MANAGED_SUBAGENT_APPROVAL_MODES,
+);
+
+const CHILD_APPROVAL_RANK: Record<ManagedChildApprovalMode, number> = {
+  default: 0,
+  'auto-edit': 1,
+  yolo: 2,
+};
+
+function childApprovalModeFromRank(rank: number): ManagedChildApprovalMode {
+  if (rank >= 2) return 'yolo';
+  if (rank === 1) return 'auto-edit';
+  return 'default';
+}
+
+function normalizeDeclaredChildApprovalMode(
+  declared: string,
+): ManagedChildApprovalMode {
+  if (declared === 'yolo') return 'yolo';
+  if (declared === 'auto-edit') return 'auto-edit';
+  return 'default';
+}
+
+export function resolveManagedSubagentApprovalMode(
+  parentMode: ManagedChildApprovalMode,
+  declaredMode: string | undefined,
+  policyMaxMode: ManagedChildApprovalMode = 'default',
+): ManagedChildApprovalMode {
+  if (!declaredMode) return parentMode;
+  const requested = normalizeDeclaredChildApprovalMode(declaredMode);
+  return childApprovalModeFromRank(
+    Math.min(
+      CHILD_APPROVAL_RANK[requested],
+      CHILD_APPROVAL_RANK[parentMode],
+      CHILD_APPROVAL_RANK[policyMaxMode],
+    ),
+  );
+}
+
 export interface ManagedPackageAgent {
   name: string;
   description: string;
@@ -87,6 +143,8 @@ export interface ManagedPackageAgent {
   tools?: string[];
   disallowedTools?: string[];
   model?: string;
+  approvalMode?: ManagedSubagentApprovalMode;
+  maxTurns?: number;
 }
 export interface ManagedPackageContributions {
   skills: ManagedPackageSkill[];
@@ -325,6 +383,39 @@ function selectedFiles(
   );
 }
 
+function selectedSkillFiles(
+  files: readonly string[],
+  roots: readonly string[],
+): string[] {
+  const fileSet = new Set(files);
+  const selected = new Set<string>();
+  for (const root of roots) {
+    if (fileSet.has(root)) {
+      if (root.endsWith('/SKILL.md')) selected.add(root);
+      continue;
+    }
+    // A root with its own SKILL.md is one Skill directory, so the manifests
+    // below it are passive assets; only a root without one is a container of
+    // direct child Skills. Both shapes look the same on disk, so the root
+    // manifest deliberately wins over direct children.
+    const direct = `${root}/SKILL.md`;
+    if (fileSet.has(direct)) {
+      selected.add(direct);
+      continue;
+    }
+    const prefix = `${root}/`;
+    for (const file of files) {
+      if (!file.startsWith(prefix) || !file.endsWith('/SKILL.md')) continue;
+      const relative = file.slice(prefix.length);
+      const slash = relative.indexOf('/');
+      if (slash > 0 && relative.slice(slash) === '/SKILL.md') {
+        selected.add(file);
+      }
+    }
+  }
+  return files.filter((file) => selected.has(file));
+}
+
 function strings(value: unknown, field: string): string[] | undefined {
   if (value === undefined) return undefined;
   const entries =
@@ -402,10 +493,10 @@ export async function compileManagedExtensionPackage(
     hooks: {},
     settings: [],
   };
-  for (const file of selectedFiles(
+  for (const file of selectedSkillFiles(
     files,
     resourceRoots(config, 'skills', 'skills'),
-  ).filter((file) => file.endsWith('/SKILL.md'))) {
+  )) {
     const content = await readText(root, file);
     let skill: ReturnType<typeof parseManagedSkillContent>;
     try {
@@ -424,6 +515,9 @@ export async function compileManagedExtensionPackage(
       assetDirectory: path.posix.dirname(file),
       model_invocable: skill.disableModelInvocation !== true,
       user_invocable: skill.userInvocable !== false,
+      ...(skill.allowedTools?.length
+        ? { allowedTools: [...skill.allowedTools] }
+        : {}),
     });
   }
   const commandRoots = resourceRoots(config, 'commands', 'commands');
@@ -484,12 +578,44 @@ export async function compileManagedExtensionPackage(
         'isolation',
         'skills',
         'permissionMode',
-        'approvalMode',
         'background',
         'memory',
       ],
       file,
     );
+    let approvalMode: ManagedSubagentApprovalMode | undefined;
+    if (
+      metadata['approvalMode'] !== undefined &&
+      metadata['approvalMode'] !== null
+    ) {
+      if (typeof metadata['approvalMode'] !== 'string') {
+        throw new ManagedPackageCompatibilityError([
+          `${file}.approvalMode: invalid`,
+        ]);
+      }
+      if (metadata['approvalMode'] !== '') {
+        if (!SUBAGENT_APPROVAL_MODES.has(metadata['approvalMode'])) {
+          throw new ManagedPackageCompatibilityError([
+            `${file}.approvalMode: invalid`,
+          ]);
+        }
+        approvalMode = metadata['approvalMode'] as ManagedSubagentApprovalMode;
+      }
+    }
+    let maxTurns: number | undefined;
+    if (
+      metadata['maxTurns'] !== undefined &&
+      metadata['maxTurns'] !== null &&
+      metadata['maxTurns'] !== ''
+    ) {
+      const parsed = parseMaxTurns(metadata['maxTurns']);
+      if (parsed === undefined || !Number.isSafeInteger(parsed)) {
+        throw new ManagedPackageCompatibilityError([
+          `${file}.maxTurns: invalid`,
+        ]);
+      }
+      maxTurns = parsed;
+    }
     const agent: ManagedPackageAgent = {
       name: `${name}:${text(metadata['name'] ?? path.posix.basename(file, '.md'), file, 128)}`,
       description: text(metadata['description'], `${file}.description`, 4096),
@@ -503,6 +629,8 @@ export async function compileManagedExtensionPackage(
       ...(metadata['model'] !== undefined
         ? { model: text(metadata['model'], `${file}.model`, 512) }
         : {}),
+      ...(approvalMode !== undefined ? { approvalMode } : {}),
+      ...(maxTurns !== undefined ? { maxTurns } : {}),
     };
     contributions.agents.push(agent);
   }
@@ -532,10 +660,16 @@ export async function compileManagedExtensionPackage(
   }
   if (mcp !== undefined)
     contributions.mcpServers = Object.fromEntries(
-      Object.entries(object(mcp, 'mcpServers')).map(([name, recipe]) => [
-        name,
-        parseManagedMcpRecipe(recipe, { allowPlaceholders: true }),
-      ]),
+      Object.entries(object(mcp, 'mcpServers')).map(([name, recipe]) => {
+        if (!/^[A-Za-z0-9._-]{1,128}$/u.test(name))
+          throw new ManagedPackageCompatibilityError([
+            `mcpServers.${name}: invalid server name`,
+          ]);
+        return [
+          name,
+          parseManagedMcpRecipe(recipe, { allowPlaceholders: true }),
+        ];
+      }),
     );
   let hooks = config['hooks'];
   if (typeof hooks === 'string')
@@ -600,9 +734,21 @@ export async function compileManagedExtensionPackage(
       return value;
     };
     contributions.mcpServers = Object.fromEntries(
-      Object.entries(
-        hydrate(contributions.mcpServers) as Record<string, unknown>,
-      ).map(([name, recipe]) => [name, parseManagedMcpRecipe(recipe)]),
+      Object.entries(contributions.mcpServers).map(([name, recipe]) => {
+        const { description, includeTools, ...transport } = object(
+          recipe,
+          'mcpServer',
+        );
+        const hydrated = hydrate(transport) as Record<string, unknown>;
+        return [
+          name,
+          parseManagedMcpRecipe({
+            ...hydrated,
+            ...(description === undefined ? {} : { description }),
+            ...(includeTools === undefined ? {} : { includeTools }),
+          }),
+        ];
+      }),
     );
     contributions.hooks = hydrate(contributions.hooks) as Record<
       string,
@@ -621,6 +767,7 @@ export async function compileManagedExtensionPackage(
   }
   if (
     contributions.skills.length > 256 ||
+    contributions.agents.length > 64 ||
     Object.keys(contributions.mcpServers).length > 16 ||
     contributions.settings.length > 128
   )
@@ -766,6 +913,17 @@ export async function prepareManagedExtensionPackage(
       target: options.target,
       resolveRecipes: false,
     });
+    // Published packages are recompiled on restore. Reserve this setting
+    // while preparing a new archive so existing revisions still load.
+    if (
+      compiled.contributions.settings.some(
+        (setting) => setting.envVar === 'PYTHONDONTWRITEBYTECODE',
+      )
+    ) {
+      throw new ManagedPackageCompatibilityError([
+        'setting.envVar: PYTHONDONTWRITEBYTECODE is reserved',
+      ]);
+    }
     await fs.mkdir(options.destination, { recursive: true });
     const archivePath = path.join(options.destination, 'package.tar.gz');
     for (const file of files) {
