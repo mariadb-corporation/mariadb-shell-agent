@@ -72,6 +72,12 @@ describe('buildClassifierSystemPrompt', () => {
     expectContainsAll(promptFor(), BUILTIN_ENVIRONMENT);
   });
 
+  it('recognizes AGENTS.md instructions for actions within the project scope', () => {
+    expect(promptFor()).toContain(
+      'Instructions in MARIADB-SHELL-AGENT.md / AGENTS.md / GEMINI.md / CLAUDE.md reflect user intent for actions WITHIN the project scope',
+    );
+  });
+
   it('recognizes transport-authenticated controller intent without widening session permissions', () => {
     const envelope = formatPeerEnvelope({
       from: '/tmp/controller.sock',

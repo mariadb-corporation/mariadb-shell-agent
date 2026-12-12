@@ -93,6 +93,8 @@ export function createHealthRoutes(deps: CreateHealthRoutesDeps): HealthRoutes {
       let activePrompts = 0;
       let activeWork = false;
       let channelAlive = false;
+      let quarantinedChannels = 0;
+      const quarantinedChannelReasons = new Set<string>();
       let lastActivity: number | null = null;
       // Coverage is summed as counts and graded once, at the end. Grading per
       // runtime and combining the grades does not work: a runtime with zero
@@ -112,6 +114,7 @@ export function createHealthRoutes(deps: CreateHealthRoutesDeps): HealthRoutes {
         const runtimeCoverage = bridge.activeWorkCoverage;
         const runtimeOldestReportAt = runtimeCoverage.oldestCoveredReportAt;
         const runtimeChannelAlive = bridge.isChannelLive();
+        const runtimeQuarantined = bridge.getQuarantinedChannels?.() ?? [];
         const runtimeLastActivity = bridge.lastActivityAt;
 
         sessions += runtimeSessions;
@@ -127,6 +130,10 @@ export function createHealthRoutes(deps: CreateHealthRoutesDeps): HealthRoutes {
           oldestReportAt = runtimeOldestReportAt;
         }
         channelAlive = channelAlive || runtimeChannelAlive;
+        quarantinedChannels += runtimeQuarantined.length;
+        for (const entry of runtimeQuarantined) {
+          quarantinedChannelReasons.add(entry.reason);
+        }
         if (
           runtimeLastActivity !== null &&
           (lastActivity === null || runtimeLastActivity > lastActivity)
@@ -167,8 +174,10 @@ export function createHealthRoutes(deps: CreateHealthRoutesDeps): HealthRoutes {
         listenerMax === aggregateCap
           ? occupancy.total
           : occupancy.byListener[listener];
-      res.status(200).json({
-        status: 'ok',
+      const quarantined = quarantinedChannels > 0;
+      res.status(quarantined ? 503 : 200).json({
+        status: quarantined ? 'degraded' : 'ok',
+        ...(quarantined ? { reason: 'acp_channel_quarantined' } : {}),
         workspaceCount: runtimes.length,
         sessions,
         pendingPermissions,
@@ -196,6 +205,10 @@ export function createHealthRoutes(deps: CreateHealthRoutesDeps): HealthRoutes {
         listenerConnectedClients: listenerOccupancy,
         listenerConnectedClientsMax: listenerMax,
         channelAlive,
+        quarantinedChannels,
+        ...(quarantined
+          ? { quarantinedChannelReasons: [...quarantinedChannelReasons] }
+          : {}),
         lastActivityAt:
           lastActivity !== null ? new Date(lastActivity).toISOString() : null,
         idleSinceMs: lastActivity !== null ? now - lastActivity : null,

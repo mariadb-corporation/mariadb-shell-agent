@@ -209,10 +209,10 @@ index 0000000000..238f340e55
 +  theiaHost = undefined;
 +}
 diff --git a/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx b/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx
-index 94a247471f..c4bbd2f2e1 100644
+index 67eaa98d35..20f9ff3843 100644
 --- a/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx
 +++ b/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx
-@@ -122,6 +122,7 @@ vi.mock('@qwen-code/web-shell', async () => {
+@@ -132,6 +132,7 @@ vi.mock('@qwen-code/web-shell', async () => {
        mocks.subscriptionProps.current = props;
        return <div data-testid="subscription-real" />;
      },
@@ -220,7 +220,7 @@ index 94a247471f..c4bbd2f2e1 100644
      WebShellWithProviders: (props: CapturedProps) => {
        mocks.embeddedProps.current = props;
        const initialSessionId = useRef(props.sessionId);
-@@ -2505,6 +2506,23 @@ describe('EmbeddedApp permission diff request-id wiring', () => {
+@@ -2984,6 +2985,23 @@ describe('EmbeddedApp permission diff request-id wiring', () => {
      ]);
    });
  
@@ -245,7 +245,7 @@ index 94a247471f..c4bbd2f2e1 100644
    // a resolved approval cannot close a diff another request owns.
    it('closes the diff scoped to the request that no longer needs it', async () => {
 diff --git a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
-index 1537718acd..a49e5718b7 100644
+index f47f47faca..051d46d56e 100644
 --- a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 +++ b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 @@ -7,6 +7,7 @@
@@ -256,7 +256,7 @@ index 1537718acd..a49e5718b7 100644
    WebShellWithProviders,
    QwenSubscriptionPanel,
    type ComposerToolbarAction,
-@@ -833,6 +834,20 @@ export function EmbeddedApp() {
+@@ -897,6 +898,20 @@ export function EmbeddedApp() {
      return () => document.removeEventListener('click', openWorkspaceFile, true);
    }, [vscode]);
  
@@ -319,7 +319,7 @@ index b802d93080..6abd4d81fc 100644
          logger.warn(
            '[EditorMessageHandler] Unknown message type:',
 diff --git a/packages/web-shell/client/components/messages/Markdown.test.ts b/packages/web-shell/client/components/messages/Markdown.test.ts
-index 3f74eebd69..1ab0ffa70f 100644
+index ffadd71b70..82e86b085d 100644
 --- a/packages/web-shell/client/components/messages/Markdown.test.ts
 +++ b/packages/web-shell/client/components/messages/Markdown.test.ts
 @@ -21,6 +21,8 @@ import {
@@ -331,7 +331,7 @@ index 3f74eebd69..1ab0ffa70f 100644
    isSafeHref,
    isSafeImageSrc,
    Markdown,
-@@ -2454,3 +2456,80 @@ describe('Markdown CJK emphasis', () => {
+@@ -2480,3 +2482,80 @@ describe('Markdown CJK emphasis', () => {
      cleanup(container);
    });
  });
@@ -413,15 +413,15 @@ index 3f74eebd69..1ab0ffa70f 100644
 +  });
 +});
 diff --git a/packages/web-shell/client/components/messages/Markdown.tsx b/packages/web-shell/client/components/messages/Markdown.tsx
-index 2fecef8116..1103425051 100644
+index 906adb1384..a4f2064d04 100644
 --- a/packages/web-shell/client/components/messages/Markdown.tsx
 +++ b/packages/web-shell/client/components/messages/Markdown.tsx
-@@ -894,7 +894,29 @@ export function markdownUrlTransform(
+@@ -936,7 +936,29 @@ export function markdownUrlTransform(
    if (documentMode && SAFE_DOCUMENT_IMAGE_DATA_URI.test(url.trim())) {
      return url;
    }
--  return QWEN_SESSION_SCHEME.test(url.trim()) ? url : defaultUrlTransform(url);
-+  return QWEN_SESSION_SCHEME.test(url.trim()) || isExtensionLink(url)
+-  return isSessionHref(url) ? url : defaultUrlTransform(url);
++  return isSessionHref(url) || isExtensionLink(url)
 +    ? url
 +    : defaultUrlTransform(url);
 +}
@@ -447,7 +447,7 @@ index 2fecef8116..1103425051 100644
  }
  
  function MarkdownLink({
-@@ -961,6 +983,29 @@ function MarkdownLink({
+@@ -1004,6 +1026,29 @@ function MarkdownLink({
        </a>
      );
    }
@@ -478,10 +478,10 @@ index 2fecef8116..1103425051 100644
    return (
      <a
 diff --git a/packages/web-shell/client/index.tsx b/packages/web-shell/client/index.tsx
-index 8b02842c3c..f38a62f9be 100644
+index 7ecd67d590..39cafe301a 100644
 --- a/packages/web-shell/client/index.tsx
 +++ b/packages/web-shell/client/index.tsx
-@@ -406,6 +406,7 @@ export type {
+@@ -446,6 +446,7 @@ export type {
    WebShellMessageNavigationResult,
  } from './hooks/useMessageNavigation';
  export { highlightCode } from './components/messages/codeHighlighter';

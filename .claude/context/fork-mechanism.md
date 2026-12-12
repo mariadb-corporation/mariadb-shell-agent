@@ -13,7 +13,8 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   the rule change and its effect.
 - **`mariadb/sync-upstream.sh`** builds the tree: a throwaway commit of upstream's tree plus the
   branch's `mariadb/` and `.claude/` (and `mariadb/UPSTREAM`) is checked out detached, `rebrand.mjs`
-  runs, `scripts/pre-commit.js` (lint-staged: prettier, `eslint --fix`) formats what changed, and
+  runs, `pnpm install --ignore-scripts` brings the new tree's tools (upstream added oxlint),
+  `scripts/pre-commit.js` (lint-staged: prettier, oxlint, `eslint --fix`) formats what changed, and
   `git commit-tree` commits the index. Modes: default sync (`git fetch upstream`; on main it creates
   `sync/upstream-<sha>`; target `upstream/main` or `--to <rev>` when upstream `main` does not build;
   merge commit unless the upstream commit is already an ancestor), `--regenerate` (same upstream,
@@ -69,7 +70,7 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
 - **Checks**: `mariadb/check-leaks.mjs [paths|.vsix]` scans source or build output for old names (also the
   former MariaDB Code names), Alibaba and QwenLM hosts, outbound identifiers; exceptions with reasons in `mariadb/leak-allowlist.json`.
   `mariadb/verify.mjs [--quick] [--package <dir>]… [--shard i/n]` runs vitest in vscode-ide-companion, web-shell, acp-bridge,
-  sdk-typescript, core, cli, reruns failing files one by one twice, reruns the rest on the upstream base
+  sdk-typescript, settings, serve, core, cli, reruns failing files one by one twice, reruns the rest on the upstream base
   sources (`mariadb/UPSTREAM`) and reports only failures the fork causes (needs a clean tree and checks out upstream files
   mid-run, so don't edit the tree while it runs (~1 h); it `reset --hard`s at the end). The same goes
   for `sync-upstream.sh`, which checks out whole trees.

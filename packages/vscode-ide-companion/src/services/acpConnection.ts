@@ -6,6 +6,7 @@
  */
 
 import { logger } from '../utils/logger.js';
+import { getCliNodeExecutable } from '../utils/nodeRuntime.js';
 import {
   ClientSideConnection,
   ndJsonStream,
@@ -108,7 +109,7 @@ export class AcpConnection {
       env['https_proxy'] = proxyUrl;
     }
 
-    const spawnCommand: string = process.execPath;
+    const spawnCommand: string = getCliNodeExecutable(workingDir);
     const spawnArgs: string[] = [
       cliEntryPath,
       '--acp',

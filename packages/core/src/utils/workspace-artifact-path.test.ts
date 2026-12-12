@@ -38,6 +38,54 @@ describe('resolveBoundWorkspaceRoot', () => {
     );
     expect(resolveBoundWorkspaceRoot(worktree)).toBe(path.parse(worktree).root);
   });
+  it('strips a configured custom worktree root suffix when anchored to repoRoot', () => {
+    const customWorktree = `${agent}/.worktrees/my-feature`;
+    expect(resolveBoundWorkspaceRoot(customWorktree, '.worktrees', agent)).toBe(
+      path.resolve(agent),
+    );
+    const multiSegment = `${agent}/tmp/wts/my-feature`;
+    expect(resolveBoundWorkspaceRoot(multiSegment, 'tmp/wts', agent)).toBe(
+      path.resolve(agent),
+    );
+  });
+
+  it('does not widen a non-worktree repo matching a custom root segment (R1-6)', () => {
+    const standaloneRepo = '/x/worktrees/repo';
+    expect(resolveBoundWorkspaceRoot(standaloneRepo, 'worktrees')).toBe(
+      path.resolve(standaloneRepo),
+    );
+    // Legacy .mariadb-shell-agent/worktrees/<slug> must still strip to repo root, not `.mariadb-shell-agent`,
+    // even when worktree.root is configured as `worktrees`.
+    expect(resolveBoundWorkspaceRoot(myWorktree, 'worktrees')).toBe(
+      path.resolve(agent),
+    );
+    // R2-4: a custom root that itself ends with `.mariadb-shell-agent/worktrees` (e.g.
+    // `sub/.mariadb-shell-agent/worktrees`) must strip the full 3-segment root to `/repo`,
+    // not stop at `/repo/sub`.
+    const nestedCustom = `${agent}/sub/.mariadb-shell-agent/worktrees/my-feature`;
+    expect(
+      resolveBoundWorkspaceRoot(
+        nestedCustom,
+        'sub/.mariadb-shell-agent/worktrees',
+        agent,
+      ),
+    ).toBe(path.resolve(agent));
+    expect(
+      toCanonicalWorkspaceArtifactPath(
+        `${nestedCustom}/report.csv`,
+        nestedCustom,
+        'sub/.mariadb-shell-agent/worktrees',
+        agent,
+      ),
+    ).toBe('sub/.mariadb-shell-agent/worktrees/my-feature/report.csv');
+  });
+
+  it('does not strip a custom prefix when worktreeRoot is invalid', () => {
+    const customWorktree = `${agent}/.worktrees/my-feature`;
+    expect(resolveBoundWorkspaceRoot(customWorktree, '../escape', agent)).toBe(
+      path.resolve(customWorktree),
+    );
+  });
 });
 
 describe('toCanonicalWorkspaceArtifactPath', () => {
@@ -51,6 +99,15 @@ describe('toCanonicalWorkspaceArtifactPath', () => {
     expect(
       toCanonicalWorkspaceArtifactPath(`${myWorktree}/report.csv`, myWorktree),
     ).toBe('.mariadb-shell-agent/worktrees/my-feature/report.csv');
+    const customWorktree = `${agent}/.worktrees/my-feature`;
+    expect(
+      toCanonicalWorkspaceArtifactPath(
+        `${customWorktree}/report.csv`,
+        customWorktree,
+        '.worktrees',
+        agent,
+      ),
+    ).toBe('.worktrees/my-feature/report.csv');
   });
 
   it('returns null when the file is outside the bound workspace', () => {

@@ -20,6 +20,7 @@ import path from 'node:path';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os, { EOL } from 'node:os';
+import { runWithToolCallSource } from '../code-mode/tool-call-runtime.js';
 import type { Config } from '../config/config.js';
 import { createMockWorkspaceContext } from '../test-utils/mockWorkspaceContext.js';
 import { tildeifyPath } from '../utils/paths.js';
@@ -82,7 +83,7 @@ describe('RipGrepTool', () => {
   const rgReturns = (stdout: string, extra: object = {}) =>
     rg.mockResolvedValue({
       stdout,
-      truncated: false,
+      incomplete: false,
       error: undefined,
       ...extra,
     });
@@ -291,11 +292,14 @@ describe('RipGrepTool', () => {
     });
 
     it('should treat summary-only JSON output as no matches', async () => {
-      const result = await searchWith(
-        jsonLine({ type: 'summary', data: { stats: { matches: 0 } } }),
-        { pattern: 'missing' },
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        searchWith(
+          jsonLine({ type: 'summary', data: { stats: { matches: 0 } } }),
+          { pattern: 'missing' },
+        ),
       );
 
+      expect(result.codeModeData).toEqual({ matches: [], truncated: false });
       expect(result.llmContent).toBe(
         'No matches found for pattern "missing" in the workspace directory.',
       );
@@ -316,9 +320,36 @@ describe('RipGrepTool', () => {
       );
 
       expect(result.llmContent).toContain('src/foo.ts:5:content');
+      expect(result.codeModeData).toBeUndefined();
       expect(result.resultFilePaths).toEqual([
         path.join(tempRootDir, 'src/foo.ts'),
       ]);
+    });
+
+    it('exposes complete match events with usable paths and skips context and omitted rows', async () => {
+      const event = {
+        path: { text: 'src/x:2:y.ts' },
+        lines: { text: '  key: value\n' },
+        line_number: 5,
+      };
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        searchWith(
+          jsonLine({ type: 'context', data: { ...event, line_number: 4 } }) +
+            jsonLine({ type: 'match', data: event }) +
+            jsonLine({ type: 'match', data: { ...event, line_number: 6 } }),
+          { pattern: 'key', limit: 1 },
+        ),
+      );
+      expect(result.codeModeData).toEqual({
+        matches: [
+          {
+            path: path.join(tempRootDir, 'src/x:2:y.ts'),
+            line: 5,
+            text: '  key: value',
+          },
+        ],
+        truncated: true,
+      });
     });
 
     it('parses JSON match events with byte-encoded paths', async () => {
@@ -341,6 +372,61 @@ describe('RipGrepTool', () => {
         path.join(tempRootDir, bytePath),
       ]);
     });
+
+    it('keeps the text receipt and omits byte-only or binary matches from structured results', async () => {
+      const match = (file: string, lines: object, line: number) =>
+        jsonLine({
+          type: 'match',
+          data: { path: { text: file }, lines, line_number: line },
+        });
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        searchWith(
+          match('latin.txt', { bytes: 'Y2Fm6SBuZWVkbGUK' }, 1) +
+            match('latin.txt', { text: '  needle ASCII\n' }, 2) +
+            match('binary', { text: 'needle\n' }, 2) +
+            jsonLine({
+              type: 'end',
+              data: { path: { text: 'binary' }, binary_offset: 4 },
+            }),
+          { pattern: 'needle' },
+        ),
+      );
+      expectLlm(result, [
+        'latin.txt:1:\n',
+        'latin.txt:2:  needle ASCII',
+        'binary:2:needle',
+      ]);
+      expect(result.codeModeData).toEqual({
+        matches: [
+          {
+            path: path.join(tempRootDir, 'latin.txt'),
+            line: 2,
+            text: '  needle ASCII',
+          },
+        ],
+        truncated: true,
+      });
+    });
+
+    it.each([null, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
+      'omits an unusable JSON match line number %s',
+      async (lineNumber) => {
+        const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+          searchWith(
+            jsonLine({
+              type: 'match',
+              data: {
+                path: { text: 'fileA.txt' },
+                lines: { text: 'needle\n' },
+                line_number: lineNumber,
+              },
+            }),
+            { pattern: 'needle' },
+          ),
+        );
+        expect(result.codeModeData).toEqual({ matches: [], truncated: true });
+      },
+    );
 
     it('handles JSON match events without a lines field', async () => {
       const result = await searchWith(
@@ -368,8 +454,20 @@ describe('RipGrepTool', () => {
         new Error('stdout maxBuffer length exceeded'),
       );
 
-      const result = await search({ pattern: 'hello' });
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        search({ pattern: 'hello' }),
+      );
 
+      expect(result.codeModeData).toEqual({
+        matches: [
+          {
+            path: path.join(tempRootDir, 'fileA.txt'),
+            line: 1,
+            text: 'hello world',
+          },
+        ],
+        truncated: true,
+      });
       expect(result.returnDisplay).toBe('Found 1 match (incomplete)');
       expectLlm(result, [INCOMPLETE_NOTE], ['lines truncated']);
     });
@@ -442,8 +540,11 @@ describe('RipGrepTool', () => {
         new Error('ripgrep exited before JSON completed'),
       );
 
-      const result = await search({ pattern: 'hello' });
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        search({ pattern: 'hello' }),
+      );
 
+      expect(result.codeModeData).toEqual({ matches: [], truncated: true });
       expect(result.returnDisplay).toBe('Error: Search incomplete');
       expectLlm(
         result,
@@ -515,12 +616,24 @@ describe('RipGrepTool', () => {
       Object.assign(mockConfig, { getTruncateToolOutputThreshold: () => 25 });
       const visiblePath = 'a.ts';
       const hiddenPath = 'hidden-file-with-long-name.ts';
-      const result = await searchWith(
-        hit(visiblePath, 1, 'visible marker') +
-          hit(hiddenPath, 1, 'hidden marker'),
-        { pattern: 'marker', glob: '**/*.ts' },
+      const result = await runWithToolCallSource({ kind: 'code_mode' }, () =>
+        searchWith(
+          hit(visiblePath, 1, 'visible marker') +
+            hit(hiddenPath, 1, 'hidden marker'),
+          { pattern: 'marker', glob: '**/*.ts' },
+        ),
       );
 
+      expect(result.codeModeData).toEqual({
+        matches: [
+          {
+            path: path.join(tempRootDir, visiblePath),
+            line: 1,
+            text: 'visible marker',
+          },
+        ],
+        truncated: true,
+      });
       expect(result.returnDisplay).toContain('truncated');
       expect(result.resultFilePaths).toEqual([
         path.join(tempRootDir, visiblePath),

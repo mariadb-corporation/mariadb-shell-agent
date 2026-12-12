@@ -56,8 +56,8 @@ import {
   buildDisabledSkillNamesProvider,
   buildEnabledSkillNamesProvider,
   loadCliConfig,
-  parseArguments,
 } from './config/config.js';
+import { parseArguments } from './config/parse-arguments.js';
 import type { DnsResolutionOrder } from './config/settings.js';
 import {
   ENV_CORRUPTED_PATH,
@@ -1038,6 +1038,7 @@ export async function main() {
   {
     const startupRes = await setupStartupWorktree(argv.worktree, {
       symlinkDirectories: settings.merged.worktree?.symlinkDirectories,
+      worktreeRoot: settings.merged.worktree?.root,
     });
     if (startupRes !== null) {
       if (!startupRes.ok) {
@@ -1065,10 +1066,16 @@ export async function main() {
       const { showResumeSessionPicker } = await import(
         './ui/components/StandaloneSessionPicker.js'
       );
-      resolvedSessionId = await showResumeSessionPicker();
+      resolvedSessionId = await showResumeSessionPicker(
+        process.cwd(),
+        undefined,
+        settings.merged.worktree?.root,
+      );
     } else if (!cliConfig.isValidSessionId(argv.resume)) {
       // Non-UUID argument — treat as custom title search
-      const sessionService = new SessionService(process.cwd());
+      const sessionService = new SessionService(process.cwd(), {
+        worktreeRoot: settings.merged.worktree?.root,
+      });
       const matches = await sessionService.findSessionsByTitle(argv.resume);
       if (matches.length === 1) {
         resolvedSessionId = matches[0].sessionId;
@@ -1083,6 +1090,7 @@ export async function main() {
         resolvedSessionId = await showResumeSessionPicker(
           process.cwd(),
           matches,
+          settings.merged.worktree?.root,
         );
       }
       // matches.length === 0 → resolvedSessionId stays undefined, handled below
@@ -1148,6 +1156,7 @@ export async function main() {
       // Close over the live LoadedSettings: the YOLO-exit re-gate must see
       // blocks a `/hooks` reload replaced, not the startup snapshot.
       () => getProjectHooksForApproval(settings),
+      settings.user.path,
     );
     markAcpStartup('configConstructionEnd');
     profileCheckpoint('after_load_cli_config');

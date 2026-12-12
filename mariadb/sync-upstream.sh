@@ -95,7 +95,9 @@ git checkout -q -f --detach "$PRISTINE"
 
 node mariadb/rebrand.mjs
 git add -A
-# The commit hook's formatting (lint-staged: prettier, eslint --fix) on everything the rules changed.
+# The commit hook's formatting (lint-staged: prettier, eslint --fix) on everything the rules changed,
+# with the tools of the new tree (upstream adds some, e.g. oxlint).
+corepack pnpm install --frozen-lockfile --ignore-scripts
 node scripts/pre-commit.js
 git add -A
 TREE=$(git write-tree)

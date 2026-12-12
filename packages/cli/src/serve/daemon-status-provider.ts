@@ -19,7 +19,7 @@
  */
 
 import { promises as fs } from 'node:fs';
-import { canUseRipgrep } from '@qwen-code/qwen-code-core';
+import { canUseRipgrep } from '@qwen-code/qwen-code-core/utils/ripgrepUtils.js';
 import {
   type DaemonStatusProvider,
   mapDomainErrorToErrorKind,
@@ -27,7 +27,10 @@ import {
   type ServePreflightKind,
   type ServeWorkspaceEnvStatus,
 } from '@qwen-code/acp-bridge';
-import { getGitVersion, getNpmVersion } from '../ui/systemInfo.js';
+import {
+  getGitVersion,
+  getNpmVersion,
+} from '@qwen-code/serve/support/utils/version-probes.js';
 import { buildEnvStatusFromEnv, snapshotProcessEnv } from './env-snapshot.js';
 
 const REQUIRED_NODE_MAJOR = 22;

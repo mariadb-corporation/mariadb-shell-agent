@@ -177,6 +177,7 @@ describe('AgentTool per-turn size budgets', () => {
 
   it('keeps the deferred summary specific enough to discover Agent', async () => {
     const tool = await buildTool();
+    expect(tool.alwaysListsWhenToUse).toBe(true);
     expect(tool.description.split('\n')[0]).toBe(
       'Delegate complex, independent work to specialized agents for explicit parallel requests or broad codebase research that clearly needs more than 3 searches.',
     );
@@ -376,7 +377,7 @@ describe('AgentTool per-turn size budgets', () => {
     ['run_in_background', 850],
     ['fork_tools', 600],
     ['working_dir', 600],
-    ['isolation', 350],
+    ['isolation', 350 + 15],
     ['fork_turns', 320],
     ['fork_profile', 250],
     ['todo_id', 180],

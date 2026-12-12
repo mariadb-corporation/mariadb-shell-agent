@@ -122,6 +122,14 @@ const scheduledTaskRunContent = [
 ].join('\n');
 
 describe('UserMessage', () => {
+  it('renders content with dir="auto" for bidi isolation', () => {
+    const container = render(<UserMessage content="مرحبا world" />);
+    expect(container.textContent).toContain('مرحبا world');
+    expect(container.querySelector('[dir="auto"]')?.textContent).toContain(
+      'مرحبا world',
+    );
+  });
+
   it('names the session a message came from', () => {
     const container = render(
       <I18nProvider language="en">
@@ -1670,6 +1678,34 @@ describe('UserMessage', () => {
     expect(chip).not.toBeNull();
     expect(chip?.textContent).toBe('.mariadb-shell-agent/');
     expect(container.textContent).toContain('list .mariadb-shell-agent/ files');
+  });
+
+  it('keeps a file reference LTR and lets a host tag inherit text direction', () => {
+    const content = 'راجع @.mariadb-shell-agent/ @context';
+    const container = render(
+      <UserMessage
+        content={content}
+        inputAnnotations={[
+          referenceAnnotation(content, '@.mariadb-shell-agent/', {
+            id: 'file:@.mariadb-shell-agent/',
+            kind: 'file',
+            value: '.mariadb-shell-agent/',
+          }),
+          referenceAnnotation(content, '@context', {
+            id: 'host:context',
+            kind: 'host',
+            value: 'سياق المشروع',
+          }),
+        ]}
+      />,
+    );
+    const [file, host] = Array.from(
+      container.querySelectorAll('[class*="messageTagValue"]'),
+    );
+    expect(file?.textContent).toBe('.mariadb-shell-agent/');
+    expect(file?.getAttribute('dir')).toBe('ltr');
+    expect(host?.textContent).toBe('سياق المشروع');
+    expect(host?.getAttribute('dir')).toBeNull();
   });
 
   it('uses configured composer tag icons for annotation chips', () => {

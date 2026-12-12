@@ -9,6 +9,7 @@
  * team_delete tool — deletes the current team and cleans up.
  */
 
+import { codeModeFields } from '../code-mode/tool-call-runtime.js';
 import type { ToolInvocation, ToolResult, TeamResultDisplay } from './tools.js';
 import { BaseDeclarativeTool, BaseToolInvocation, Kind } from './tools.js';
 import { ToolNames, ToolDisplayNames } from './tool-names.js';
@@ -140,7 +141,11 @@ class TeamDeleteInvocation extends BaseToolInvocation<
       action: 'deleted',
     };
     const msg = `Team "${teamName}" deleted.`;
-    return { llmContent: msg, returnDisplay: display };
+    return {
+      ...codeModeFields(() => ({ team_name: teamName })),
+      llmContent: msg,
+      returnDisplay: display,
+    };
   }
 }
 
@@ -148,6 +153,8 @@ export class TeamDeleteTool extends BaseDeclarativeTool<
   TeamDeleteParams,
   ToolResult
 > {
+  override readonly codeModeResultSignature =
+    'team_name?: string; truncated?: boolean';
   static readonly Name = ToolNames.TEAM_DELETE;
 
   constructor(private config: Config) {

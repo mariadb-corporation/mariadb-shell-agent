@@ -14,126 +14,11 @@ new background memory work. ACP sessions that end a turn outside the client's
 agent loop (the default) start them through the client as well
 (scheduleManagedMemoryRun), and a fresh prompt cancels the pending start.
 
-diff --git a/packages/cli/src/acp-integration/session/Session.test.ts b/packages/cli/src/acp-integration/session/Session.test.ts
-index 579964a012..1876ac1ae7 100644
---- a/packages/cli/src/acp-integration/session/Session.test.ts
-+++ b/packages/cli/src/acp-integration/session/Session.test.ts
-@@ -672,6 +672,8 @@ describe('Session', () => {
-     discardManagedAutoMemoryRecallDelivery: ReturnType<typeof vi.fn>;
-     finishManagedAutoMemoryRecall: ReturnType<typeof vi.fn>;
-     runManagedAutoMemoryBackgroundTasks: ReturnType<typeof vi.fn>;
-+    scheduleManagedMemoryRun: ReturnType<typeof vi.fn>;
-+    clearPendingManagedMemoryRun: ReturnType<typeof vi.fn>;
-     consumePendingMemoryTaskPromises: ReturnType<typeof vi.fn>;
-     captureCacheSafeParams: ReturnType<typeof vi.fn>;
-     recordCompletedToolCall: ReturnType<typeof vi.fn>;
-@@ -945,6 +947,8 @@ describe('Session', () => {
-       discardManagedAutoMemoryRecallDelivery: vi.fn(),
-       finishManagedAutoMemoryRecall: vi.fn(),
-       runManagedAutoMemoryBackgroundTasks: vi.fn(),
-+      scheduleManagedMemoryRun: vi.fn(),
-+      clearPendingManagedMemoryRun: vi.fn(),
-       consumePendingMemoryTaskPromises: vi.fn().mockReturnValue([]),
-       captureCacheSafeParams: vi.fn(),
-       recordCompletedToolCall: vi.fn(),
-@@ -8368,27 +8372,25 @@ describe('Session', () => {
-       });
- 
-       // Captured twice: once inside `#recordPromptCompletionEffects` (before
--      // `scheduleExtract`, pinned below) and once at the turn boundary that
-+      // the memory run, pinned below) and once at the turn boundary that
-       // feeds the follow-up suggestion.
-       expect(mockLlmClient.captureCacheSafeParams).toHaveBeenCalledTimes(2);
-       expect(
-         mockLlmClient.captureCacheSafeParams.mock.invocationCallOrder[0],
-       ).toBeLessThan(
--        mockMemoryManager.scheduleExtract.mock.invocationCallOrder[0]!,
-+        mockLlmClient.scheduleManagedMemoryRun.mock.invocationCallOrder[0]!,
-       );
--      expect(mockMemoryManager.scheduleExtract).toHaveBeenCalledWith({
--        projectRoot: '/repo',
--        sessionId: 'test-session-id',
--        history: finalHistory,
--        config: mockConfig,
--      });
--      expect(mockMemoryManager.scheduleExtract).toHaveBeenCalledOnce();
--      expect(mockMemoryManager.scheduleDream).toHaveBeenCalledWith({
--        projectRoot: '/repo',
--        sessionId: 'test-session-id',
--        config: mockConfig,
--      });
--      expect(mockMemoryManager.scheduleDream).toHaveBeenCalledOnce();
-+      // Extraction and dream start through the client, which waits for an
-+      // idle session; ACP reports no memory updates, so the queued tasks are
-+      // taken at once.
-+      expect(mockLlmClient.scheduleManagedMemoryRun).toHaveBeenCalledOnce();
-+      expect(
-+        mockLlmClient.consumePendingMemoryTaskPromises.mock
-+          .invocationCallOrder[0],
-+      ).toBeGreaterThan(
-+        mockLlmClient.scheduleManagedMemoryRun.mock.invocationCallOrder[0]!,
-+      );
-+      expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
-       expect(
-         mockLlmClient.finishManagedAutoMemoryRecall,
-       ).toHaveBeenCalledOnce();
-@@ -8531,8 +8533,8 @@ describe('Session', () => {
-       expect(
-         mockMemoryManager.resetExhaustedBodyRefsForCurrentTurn,
-       ).not.toHaveBeenCalled();
--      expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
--      expect(mockMemoryManager.scheduleDream).not.toHaveBeenCalled();
-+      expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
-+      expect(mockLlmClient.clearPendingManagedMemoryRun).not.toHaveBeenCalled();
-       // A retry skips managed auto-memory, but the turn still ends `end_turn`,
-       // so the follow-up suggestion fires and reads the process-global
-       // cache-safe slot. The turn boundary has to refresh it anyway, or the
-@@ -8550,8 +8552,9 @@ describe('Session', () => {
-       ).rejects.toThrow('provider failed');
- 
-       expect(mockLlmClient.beginManagedAutoMemoryRecall).toHaveBeenCalledOnce();
--      expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
--      expect(mockMemoryManager.scheduleDream).not.toHaveBeenCalled();
-+      expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
-+      // A new question restarts the wait for an idle session; a retry is none.
-+      expect(mockLlmClient.clearPendingManagedMemoryRun).toHaveBeenCalledOnce();
-       // A failed turn never reaches the success path, so it must not publish
-       // its partial transcript as cache-safe.
-       expect(mockLlmClient.captureCacheSafeParams).toHaveBeenCalledOnce();
-@@ -37229,8 +37232,7 @@ describe('Session', () => {
-             loop_type: core.LoopType.TURN_TOOL_CALL_CAP,
-           }),
-         );
--        expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
--        expect(mockMemoryManager.scheduleDream).not.toHaveBeenCalled();
-+        expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
-       });
- 
-       it('keeps continuation retry text in the delivered prompt final', async () => {
-@@ -42752,8 +42754,7 @@ describe('Session', () => {
-           });
- 
-           expect(mockChat.sendMessageStream).toHaveBeenCalledOnce();
--          expect(mockMemoryManager.scheduleExtract).toHaveBeenCalledOnce();
--          expect(mockMemoryManager.scheduleDream).toHaveBeenCalledOnce();
-+          expect(mockLlmClient.scheduleManagedMemoryRun).toHaveBeenCalledOnce();
-         });
- 
-         it('waits for a requested delivery final without a channel marker', async () => {
-@@ -49069,7 +49070,7 @@ describe('Session', () => {
-           expect(
-             mockLlmClient.beginManagedAutoMemoryRecall,
-           ).not.toHaveBeenCalled();
--          expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
-+          expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
-         });
- 
-         it('wraps additionalContext in the reserved tag before sending', async () => {
 diff --git a/packages/cli/src/acp-integration/session/Session.ts b/packages/cli/src/acp-integration/session/Session.ts
-index 11621644f5..e7951f6a5e 100644
+index 40e9356c7f..b3134faa4b 100644
 --- a/packages/cli/src/acp-integration/session/Session.ts
 +++ b/packages/cli/src/acp-integration/session/Session.ts
-@@ -335,8 +335,6 @@ import {
+@@ -361,8 +361,6 @@ import {
    decideNotificationAdmission,
    DroppedNotificationTally,
    MAX_BACKGROUND_NOTIFICATION_QUEUE,
@@ -142,7 +27,7 @@ index 11621644f5..e7951f6a5e 100644
  } from '@qwen-code/qwen-code-core';
  import {
    MANAGED_RUNTIME_OUTCOME_UNKNOWN,
-@@ -7678,6 +7676,10 @@ export class Session implements SessionContext {
+@@ -7704,6 +7702,10 @@ export class Session implements SessionContext {
                !isContinue &&
                !isRestoreAskUserQuestion &&
                !isRuntimeContinuation;
@@ -153,7 +38,7 @@ index 11621644f5..e7951f6a5e 100644
              const strippedPromptIds = (
                isRetry ? strippedRetryEntries : (strippedOrphanEntries ?? [])
              )
-@@ -11861,10 +11863,10 @@ export class Session implements SessionContext {
+@@ -11916,10 +11918,10 @@ export class Session implements SessionContext {
      if (!this.config.getManagedAutoMemoryEnabled()) {
        return;
      }
@@ -166,7 +51,7 @@ index 11621644f5..e7951f6a5e 100644
      for (const scope of ['project', 'user'] as const) {
        void memoryManager
          .scheduleMetadataMigration({
-@@ -11883,39 +11885,10 @@ export class Session implements SessionContext {
+@@ -11938,39 +11940,10 @@ export class Session implements SessionContext {
      if (channelTurn) {
        return;
      }
@@ -210,11 +95,176 @@ index 11621644f5..e7951f6a5e 100644
    }
  
    async #buildNextMessageAfterToolRun(
+diff --git a/packages/cli/src/acp-integration/session/__tests__/session-test-fixture.ts b/packages/cli/src/acp-integration/session/__tests__/session-test-fixture.ts
+index 700f5f3bda..25caddb7bf 100644
+--- a/packages/cli/src/acp-integration/session/__tests__/session-test-fixture.ts
++++ b/packages/cli/src/acp-integration/session/__tests__/session-test-fixture.ts
+@@ -439,6 +439,8 @@ let mockLlmClient: {
+   discardManagedAutoMemoryRecallDelivery: ReturnType<typeof vi.fn>;
+   finishManagedAutoMemoryRecall: ReturnType<typeof vi.fn>;
+   runManagedAutoMemoryBackgroundTasks: ReturnType<typeof vi.fn>;
++  scheduleManagedMemoryRun: ReturnType<typeof vi.fn>;
++  clearPendingManagedMemoryRun: ReturnType<typeof vi.fn>;
+   consumePendingMemoryTaskPromises: ReturnType<typeof vi.fn>;
+   captureCacheSafeParams: ReturnType<typeof vi.fn>;
+   recordCompletedToolCall: ReturnType<typeof vi.fn>;
+@@ -929,6 +931,8 @@ export function setupSessionTests() {
+       discardManagedAutoMemoryRecallDelivery: vi.fn(),
+       finishManagedAutoMemoryRecall: vi.fn(),
+       runManagedAutoMemoryBackgroundTasks: vi.fn(),
++      scheduleManagedMemoryRun: vi.fn(),
++      clearPendingManagedMemoryRun: vi.fn(),
+       consumePendingMemoryTaskPromises: vi.fn().mockReturnValue([]),
+       captureCacheSafeParams: vi.fn(),
+       recordCompletedToolCall: vi.fn(),
+diff --git a/packages/cli/src/acp-integration/session/session-background.test.ts b/packages/cli/src/acp-integration/session/session-background.test.ts
+index 2c26f22cd9..fadfd4fe78 100644
+--- a/packages/cli/src/acp-integration/session/session-background.test.ts
++++ b/packages/cli/src/acp-integration/session/session-background.test.ts
+@@ -99,27 +99,25 @@ describe('Session', () => {
+       });
+ 
+       // Captured twice: once inside `#recordPromptCompletionEffects` (before
+-      // `scheduleExtract`, pinned below) and once at the turn boundary that
++      // the memory run, pinned below) and once at the turn boundary that
+       // feeds the follow-up suggestion.
+       expect(mockLlmClient.captureCacheSafeParams).toHaveBeenCalledTimes(2);
+       expect(
+         mockLlmClient.captureCacheSafeParams.mock.invocationCallOrder[0],
+       ).toBeLessThan(
+-        mockMemoryManager.scheduleExtract.mock.invocationCallOrder[0]!,
++        mockLlmClient.scheduleManagedMemoryRun.mock.invocationCallOrder[0]!,
+       );
+-      expect(mockMemoryManager.scheduleExtract).toHaveBeenCalledWith({
+-        projectRoot: '/repo',
+-        sessionId: 'test-session-id',
+-        history: finalHistory,
+-        config: mockConfig,
+-      });
+-      expect(mockMemoryManager.scheduleExtract).toHaveBeenCalledOnce();
+-      expect(mockMemoryManager.scheduleDream).toHaveBeenCalledWith({
+-        projectRoot: '/repo',
+-        sessionId: 'test-session-id',
+-        config: mockConfig,
+-      });
+-      expect(mockMemoryManager.scheduleDream).toHaveBeenCalledOnce();
++      // Extraction and dream start through the client, which waits for an
++      // idle session; ACP reports no memory updates, so the queued tasks are
++      // taken at once.
++      expect(mockLlmClient.scheduleManagedMemoryRun).toHaveBeenCalledOnce();
++      expect(
++        mockLlmClient.consumePendingMemoryTaskPromises.mock
++          .invocationCallOrder[0],
++      ).toBeGreaterThan(
++        mockLlmClient.scheduleManagedMemoryRun.mock.invocationCallOrder[0]!,
++      );
++      expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
+       expect(
+         mockLlmClient.finishManagedAutoMemoryRecall,
+       ).toHaveBeenCalledOnce();
+@@ -143,8 +141,7 @@ describe('Session', () => {
+         }),
+       ).resolves.toEqual({ stopReason: 'end_turn' });
+ 
+-      expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
+-      expect(mockMemoryManager.scheduleDream).not.toHaveBeenCalled();
++      expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
+       // The metadata migration reads no turn: it still runs.
+       expect(mockMemoryManager.scheduleMetadataMigration).toHaveBeenCalledTimes(
+         2,
+@@ -266,8 +263,8 @@ describe('Session', () => {
+       expect(
+         mockMemoryManager.resetExhaustedBodyRefsForCurrentTurn,
+       ).not.toHaveBeenCalled();
+-      expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
+-      expect(mockMemoryManager.scheduleDream).not.toHaveBeenCalled();
++      expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
++      expect(mockLlmClient.clearPendingManagedMemoryRun).not.toHaveBeenCalled();
+       // A retry skips managed auto-memory, but the turn still ends `end_turn`,
+       // so the follow-up suggestion fires and reads the process-global
+       // cache-safe slot. The turn boundary has to refresh it anyway, or the
+@@ -285,8 +282,9 @@ describe('Session', () => {
+       ).rejects.toThrow('provider failed');
+ 
+       expect(mockLlmClient.beginManagedAutoMemoryRecall).toHaveBeenCalledOnce();
+-      expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
+-      expect(mockMemoryManager.scheduleDream).not.toHaveBeenCalled();
++      expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
++      // A new question restarts the wait for an idle session; a retry is none.
++      expect(mockLlmClient.clearPendingManagedMemoryRun).toHaveBeenCalledOnce();
+       // A failed turn never reaches the success path, so it must not publish
+       // its partial transcript as cache-safe.
+       expect(mockLlmClient.captureCacheSafeParams).toHaveBeenCalledOnce();
+diff --git a/packages/cli/src/acp-integration/session/session-prompt-goal-turns.test.ts b/packages/cli/src/acp-integration/session/session-prompt-goal-turns.test.ts
+index 0f10db6122..61e23d13fb 100644
+--- a/packages/cli/src/acp-integration/session/session-prompt-goal-turns.test.ts
++++ b/packages/cli/src/acp-integration/session/session-prompt-goal-turns.test.ts
+@@ -18,7 +18,6 @@ import {
+   currentModel,
+   mockChatRecordingService,
+   mockLlmClient,
+-  mockMemoryManager,
+   mockBackgroundTaskRegistry,
+   mockToolRegistry,
+   mockGoalRuntime,
+@@ -2165,8 +2164,7 @@ describe('Session', () => {
+           });
+ 
+           expect(mockChat.sendMessageStream).toHaveBeenCalledOnce();
+-          expect(mockMemoryManager.scheduleExtract).toHaveBeenCalledOnce();
+-          expect(mockMemoryManager.scheduleDream).toHaveBeenCalledOnce();
++          expect(mockLlmClient.scheduleManagedMemoryRun).toHaveBeenCalledOnce();
+         });
+ 
+         it('waits for a requested delivery final without a channel marker', async () => {
+diff --git a/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts b/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts
+index 7051f94e07..f4ab0ede21 100644
+--- a/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts
++++ b/packages/cli/src/acp-integration/session/session-prompt-hooks.test.ts
+@@ -15,7 +15,6 @@ import {
+   session,
+   mockChatRecordingService,
+   mockLlmClient,
+-  mockMemoryManager,
+   mockBackgroundTaskRegistry,
+   mockToolRegistry,
+   mockGoalRuntime,
+@@ -703,7 +702,7 @@ describe('Session', () => {
+           expect(
+             mockLlmClient.beginManagedAutoMemoryRecall,
+           ).not.toHaveBeenCalled();
+-          expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
++          expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
+         });
+ 
+         it('wraps additionalContext in the reserved tag before sending', async () => {
+diff --git a/packages/cli/src/acp-integration/session/session-prompt-scheduled.test.ts b/packages/cli/src/acp-integration/session/session-prompt-scheduled.test.ts
+index 1530546dff..057cf111d9 100644
+--- a/packages/cli/src/acp-integration/session/session-prompt-scheduled.test.ts
++++ b/packages/cli/src/acp-integration/session/session-prompt-scheduled.test.ts
+@@ -21,7 +21,6 @@ import {
+   session,
+   mockChatRecordingService,
+   mockLlmClient,
+-  mockMemoryManager,
+   mockToolRegistry,
+   pinLegacyLoop,
+ } from './__tests__/session-test-fixture.js';
+@@ -1058,8 +1057,7 @@ describe('Session', () => {
+             loop_type: core.LoopType.TURN_TOOL_CALL_CAP,
+           }),
+         );
+-        expect(mockMemoryManager.scheduleExtract).not.toHaveBeenCalled();
+-        expect(mockMemoryManager.scheduleDream).not.toHaveBeenCalled();
++        expect(mockLlmClient.scheduleManagedMemoryRun).not.toHaveBeenCalled();
+       });
+ 
+       it('keeps continuation retry text in the delivered prompt final', async () => {
 diff --git a/packages/core/src/core/client.test.ts b/packages/core/src/core/client.test.ts
-index bba818dde8..4910e59f6b 100644
+index 8720359d22..4c0dba936e 100644
 --- a/packages/core/src/core/client.test.ts
 +++ b/packages/core/src/core/client.test.ts
-@@ -1069,6 +1069,9 @@ describe('Gemini Client (client.ts)', () => {
+@@ -1086,6 +1086,9 @@ describe('Gemini Client (client.ts)', () => {
    });
  
    afterEach(() => {
@@ -224,7 +274,7 @@ index bba818dde8..4910e59f6b 100644
      vi.useRealTimers();
      vi.restoreAllMocks();
    });
-@@ -16607,6 +16610,109 @@ Other open files:
+@@ -16855,6 +16858,109 @@ Other open files:
        expect(scheduleDreamSpy).not.toHaveBeenCalled();
      });
  
@@ -334,7 +384,7 @@ index bba818dde8..4910e59f6b 100644
      /**
       * C2: requestShutdown() is idempotent — calling it multiple times
       * should not throw or have side effects.
-@@ -16782,6 +16888,7 @@ function makeMockConfigForShutdown(
+@@ -17030,6 +17136,7 @@ function makeMockConfigForShutdown(
      isBareMode: vi.fn().mockReturnValue(false),
      getLlmClient: vi.fn().mockReturnValue(undefined),
      getProjectRoot: vi.fn().mockReturnValue('/project'),
@@ -343,10 +393,10 @@ index bba818dde8..4910e59f6b 100644
      getMemoryManager: vi.fn().mockReturnValue(mgr),
      getManagedAutoMemoryEnabled: vi.fn().mockReturnValue(true),
 diff --git a/packages/core/src/core/client.ts b/packages/core/src/core/client.ts
-index 49fbcfd0ec..91a64a6f0f 100644
+index 66757663ec..3cc4ec8ce3 100644
 --- a/packages/core/src/core/client.ts
 +++ b/packages/core/src/core/client.ts
-@@ -3673,71 +3673,135 @@ export class LlmClient {
+@@ -3669,71 +3669,135 @@ export class LlmClient {
      if (messageType !== SendMessageType.UserQuery) {
        return;
      }
@@ -537,7 +587,7 @@ index 49fbcfd0ec..91a64a6f0f 100644
    }
  
    /**
-@@ -4078,6 +4142,10 @@ export class LlmClient {
+@@ -4051,6 +4115,10 @@ export class LlmClient {
        SendMessageType.UserQuery,
    ): AsyncGenerator<ServerLlmStreamEvent, Turn> {
      const messageType = options?.type ?? SendMessageType.UserQuery;

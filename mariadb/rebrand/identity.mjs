@@ -14,6 +14,7 @@ import {
   PRODUCT,
   failures,
   mariadbDir,
+  patch,
   patchJson,
   replaceInTracked,
   write,
@@ -69,6 +70,15 @@ export function apply() {
       });
       pkg.repository = { ...pkg.repository, url: REPOSITORY_URL };
     },
+  );
+  // Upstream's manifest takes both from package.nls.json; ours sets them above.
+  patch(
+    'extension manifest',
+    'packages/vscode-ide-companion/src/package.test.ts',
+    /toBe\('Qwen Code Companion'\);\n(\s*)expect\(packaged\.description\)\.toBe\(\n\s*'Enable Qwen Code with direct access to your VS Code workspace\.',\n/,
+    (_, indent) =>
+      `toBe(${JSON.stringify(PRODUCT).replaceAll('"', "'")});\n${indent}expect(packaged.description).toBe(\n${indent}  'An AI agent for MariaDB, with direct access to your VS Code workspace.',\n`,
+    (t) => t.includes("'An AI agent for MariaDB, with direct access"),
   );
 
   // The workspace root's repository is also the dist CLI package's (scripts/prepare-package.js).

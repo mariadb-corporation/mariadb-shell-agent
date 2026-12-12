@@ -89,6 +89,37 @@ describe('collectRecordableWorkspaceFiles', () => {
     expect(
       pathHasSkippedDirectoryComponent('.mariadb-shell-agent/skills'),
     ).toBe(true);
+    expect(
+      pathHasSkippedDirectoryComponent(
+        '.worktrees/my-feature/reports',
+        '.worktrees',
+      ),
+    ).toBe(false);
+    expect(
+      pathHasSkippedDirectoryComponent(
+        '.worktrees/my-feature/.hidden/report.md',
+        '.worktrees',
+      ),
+    ).toBe(true);
+    expect(
+      pathHasSkippedDirectoryComponent(
+        '.worktrees/my-feature/reports',
+        '../invalid',
+      ),
+    ).toBe(true);
+    // R2-4: nested custom root ending in `.mariadb-shell-agent/worktrees` strips the full 3-segment prefix.
+    expect(
+      pathHasSkippedDirectoryComponent(
+        'sub/.mariadb-shell-agent/worktrees/my-feature/reports',
+        'sub/.mariadb-shell-agent/worktrees',
+      ),
+    ).toBe(false);
+    expect(
+      pathHasSkippedDirectoryComponent(
+        'sub/.mariadb-shell-agent/worktrees/my-feature/.hidden/report.md',
+        'sub/.mariadb-shell-agent/worktrees',
+      ),
+    ).toBe(true);
   });
 
   it('records a regular file named after a skipped directory', async () => {

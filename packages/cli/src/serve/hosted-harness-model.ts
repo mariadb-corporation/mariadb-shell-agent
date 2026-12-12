@@ -35,6 +35,11 @@ import {
 } from '@qwen-code/qwen-code-core/agents/runtime/agent-context.js';
 import { SendMessageType } from '@qwen-code/qwen-code-core/core/client.js';
 import { ToolNames } from '@qwen-code/qwen-code-core/tools/tool-names.js';
+import { getActiveInteractionSpan } from '@qwen-code/qwen-code-core/telemetry/session-tracing.js';
+import {
+  addAgentInputMessageAttributes,
+  addAgentOutputMessageAttributes,
+} from '@qwen-code/qwen-code-core/telemetry/detailed-span-attributes.js';
 import { DEFAULT_TOOL_OUTPUT_BATCH_BUDGET } from '@qwen-code/qwen-code-core/config/config.js';
 import type { ToolCallRequestInfo } from '@qwen-code/qwen-code-core/core/turn.js';
 import type {
@@ -49,6 +54,10 @@ import { buildSessionHistoryFromConversation } from '@qwen-code/qwen-code-core/s
 import { loadCliConfig, type CliArgs } from '../config/config.js';
 import type { HostedMemorySession } from './hosted-memory-session.js';
 import type { HostedModelConfigReader } from './hosted-model-config.js';
+import {
+  finishHostedTurnTiming,
+  markHostedTurn,
+} from './hosted-turn-timing.js';
 import { loadSettings } from '../config/settings.js';
 import { getSeparatedHookSettings } from '../config/hook-approvals.js';
 import { writeStderrLineSafe } from '../utils/stdioHelpers.js';
@@ -62,6 +71,7 @@ import type { HostedWorkspaceToolTurn } from './hosted-workspace-tool-turn.js';
 import type { HostedSkillCatalog } from './hosted-skill-catalog.js';
 import {
   HostedHookRecoveryRequiredError,
+  hostedHookOccurrenceId,
   type HostedHookSession,
   type HostedPromptHookRunner,
 } from './hosted-hook-session.js';
@@ -77,7 +87,12 @@ import {
   HookEventName,
   createHookOutput,
   type HookInput,
+  type StopHookOutput,
 } from '@qwen-code/qwen-code-core/hooks/types.js';
+import {
+  formatStopHookBlockingCapWarning,
+  resolveStopHookBlockingCap,
+} from '@qwen-code/qwen-code-core/hooks/stopHookCap.js';
 
 const HOSTED_EXPLICIT_HOOK_EVENTS = new Set<string>([
   HookEventName.SessionStart,
@@ -150,6 +165,18 @@ export class HostedModelRoundLimitError extends Error {
   }
 }
 
+export function resolveHostedMaxRounds(
+  runtimeMaxRounds: number,
+  maxRounds?: number,
+): number {
+  const bounded =
+    maxRounds !== undefined && Number.isSafeInteger(maxRounds) && maxRounds > 0
+      ? maxRounds
+      : undefined;
+  if (bounded === undefined) return runtimeMaxRounds;
+  return runtimeMaxRounds > 0 ? Math.min(runtimeMaxRounds, bounded) : bounded;
+}
+
 export class HostedImageInputUnsupportedError extends Error {
   constructor() {
     super(
@@ -160,6 +187,8 @@ export class HostedImageInputUnsupportedError extends Error {
 
 export interface HostedHarnessTextDeltas {
   delta(text: string): Promise<void>;
+  /** Commits text that `delta` still buffers. */
+  flush(): Promise<void>;
   /**
    * Retract the current message's published deltas so a restarted attempt
    * replaces them; a no-op when nothing is published (#13319).
@@ -413,6 +442,7 @@ export async function runHostedHarnessTextTurn(input: {
   signal: AbortSignal;
   resumeFromToolResults?: readonly Part[];
   initialRound?: number;
+  maxRounds?: number;
   resumeModel?: HostedModelRequest;
   prepareModel?: (
     prepared: LlmPreparedRequest,
@@ -439,6 +469,7 @@ export async function runHostedHarnessTextTurn(input: {
         | 'hookStopReason'
         | 'setModelRound'
         | 'setToolOutputBudget'
+        | 'setTelemetryConfig'
         | 'capturesChildModelRoute'
         | 'setChildModelRoute'
         | 'setChildModelResolver'
@@ -455,6 +486,8 @@ export async function runHostedHarnessTextTurn(input: {
   userPrompt?: boolean;
   publicChildModelRoute?: PublicChildModelRoute;
   agentInstructions?: string;
+  /** The user instructions the Session pinned; they precede the Workspace's. */
+  userInstructions?: string;
   extensionInstructions?: string;
   skills?: HostedSkillCatalog;
   textDeltas?: HostedHarnessTextDeltas;
@@ -465,6 +498,7 @@ export async function runHostedHarnessTextTurn(input: {
     model: string,
   ) => Promise<void>;
 }): Promise<HostedHarnessModelResult> {
+  markHostedTurn('modelSetup');
   const sessionModelConfig = await input.modelConfig?.();
   if (
     sessionModelConfig &&
@@ -478,6 +512,10 @@ export async function runHostedHarnessTextTurn(input: {
     skipWorkspaceSettings: true,
     workspaceTrusted: false,
   });
+  // Safe mode disables locally loaded hooks, so resolve the hosted cap here.
+  const stopHookBlockingCap = resolveStopHookBlockingCap(
+    settings.merged.stopHookBlockingCap,
+  );
   const argv = {
     acp: true,
     safeMode: true,
@@ -486,8 +524,14 @@ export async function runHostedHarnessTextTurn(input: {
     // The Hosted store owns this ID, independently of local transcripts.
     sessionIdGenerated: true,
   } as CliArgs;
+  // The startup context lists this Harness's cwd, never the Session's
+  // Workspace. The Session's history replaces it below, but compaction within
+  // the Turn would build it again and send it.
   const config = await loadCliConfig(
-    settings.merged,
+    {
+      ...settings.merged,
+      model: { ...settings.merged.model, skipStartupContext: true },
+    },
     argv,
     input.cwd,
     undefined,
@@ -502,9 +546,11 @@ export async function runHostedHarnessTextTurn(input: {
       ...(sessionModelConfig ? { modelConfiguration: sessionModelConfig } : {}),
     },
   );
+  markHostedTurn('configLoaded');
   const outputBudget = config.getToolOutputBatchBudget?.();
   if (outputBudget !== undefined)
     input.toolTurn?.setToolOutputBudget?.(outputBudget);
+  input.toolTurn?.setTelemetryConfig?.(config);
   const model = sessionModelConfig
     ? { id: sessionModelConfig.model }
     : input.modelSelection
@@ -523,16 +569,28 @@ export async function runHostedHarnessTextTurn(input: {
     // Config falls back to its own generator until authentication fills this frame.
     const view = {} as RuntimeContentGeneratorView;
     return runWithRuntimeContentGenerator(view, () =>
-      runPreparedHostedHarnessTextTurn(input, config, model, view),
+      runPreparedHostedHarnessTextTurn(
+        input,
+        config,
+        model,
+        stopHookBlockingCap,
+        view,
+      ),
     );
   }
-  return runPreparedHostedHarnessTextTurn(input, config, model);
+  return runPreparedHostedHarnessTextTurn(
+    input,
+    config,
+    model,
+    stopHookBlockingCap,
+  );
 }
 
 async function runPreparedHostedHarnessTextTurn(
   input: Parameters<typeof runHostedHarnessTextTurn>[0],
   config: Awaited<ReturnType<typeof loadCliConfig>>,
   model: HostedAgentDefinition['model'] | undefined,
+  stopHookBlockingCap: number,
   runtimeView?: RuntimeContentGeneratorView,
 ): Promise<HostedHarnessModelResult> {
   const modelRecords = normalizeHostedTurnRecords(
@@ -549,6 +607,9 @@ async function runPreparedHostedHarnessTextTurn(
       input.skills?.instructions(),
       input.toolTurn?.planModeInstructions?.(),
       todoContext,
+      input.userInstructions
+        ? `# User instructions\n\n${input.userInstructions}`
+        : undefined,
       context,
     ]
       .filter(Boolean)
@@ -675,6 +736,7 @@ async function runPreparedHostedHarnessTextTurn(
       ...(runtimeView ? { skipLlmInitialization: true } : {}),
       ...(input.hooks ? { managedHookDispatcher: dispatcher } : {}),
     });
+    markHostedTurn('configInitialized');
     const authType = config.getModelsConfig().getCurrentAuthType();
     if (!authType)
       throw new Error('Hosted Harness model authentication is unavailable.');
@@ -693,6 +755,7 @@ async function runPreparedHostedHarnessTextTurn(
       if (model) throw new HostedModelUnavailableError(cause);
       throw cause;
     }
+    markHostedTurn('authReady');
     const origin = input.publicChildModelRoute?.origin;
     if (origin) {
       if (
@@ -735,6 +798,20 @@ async function runPreparedHostedHarnessTextTurn(
         input.publicChildModelRoute.providerPin
     ) {
       throw new HostedModelUnavailableError();
+    }
+    const interactionSpan = getActiveInteractionSpan(input.promptId);
+    if (interactionSpan) {
+      const resolvedModel = config.getModel();
+      if (resolvedModel) {
+        interactionSpan.setAttribute?.('qwen-code.model', resolvedModel);
+      }
+      const userId = config.getTelemetryUserId?.();
+      if (userId) {
+        interactionSpan.setAttribute?.('gen_ai.user.id', userId);
+      }
+      if (!input.resumeFromToolResults && !input.resumeModel && input.prompt) {
+        addAgentInputMessageAttributes(config, interactionSpan, input.prompt);
+      }
     }
     const captureChildRoute = async (prepared: LlmPreparedRequest) => {
       if (
@@ -1129,8 +1206,17 @@ async function runPreparedHostedHarnessTextTurn(
       pendingToolResults = true;
     }
     let preparedRecovery = input.resumeModel?.prepared;
-    let stopHookActive =
-      (await input.hooks?.wasStopBlocked(input.promptId)) ?? false;
+    const latestGuidance = input.history.findLast(
+      (record) =>
+        record.type === 'user' &&
+        record.subtype === 'mid_turn_user_message' &&
+        record.daemonPromptId === input.promptId,
+    );
+    const stopContinuations =
+      (await input.hooks?.getStopContinuationOccurrences(
+        input.promptId,
+        latestGuidance?.uuid,
+      )) ?? new Set<string>();
     let guidanceRequest = false;
     const drainUserMessages = async (
       includeRequest: boolean,
@@ -1169,6 +1255,7 @@ async function runPreparedHostedHarnessTextTurn(
         await input.userMessages.commit(message.id, parts);
         additions.push({ role: 'user', parts });
       }
+      stopContinuations.clear();
       client
         .getChat()
         .setHistory([
@@ -1180,7 +1267,10 @@ async function runPreparedHostedHarnessTextTurn(
       guidanceRequest = true;
       return true;
     };
-    const maxRounds = config.getMaxSessionTurns();
+    const maxRounds = resolveHostedMaxRounds(
+      config.getMaxSessionTurns(),
+      input.maxRounds,
+    );
     for (
       let round = input.resumeModel?.round ?? input.initialRound ?? 0;
       ;
@@ -1238,6 +1328,7 @@ async function runPreparedHostedHarnessTextTurn(
       let calls: ToolCallRequestInfo[] = [];
       let text = '';
       let finished = false;
+      let finishReason: string | undefined;
       let modelFailure = true;
       let completeAttempt:
         | Awaited<ReturnType<ManagedHookModelScope['beginMainAttempt']>>
@@ -1253,6 +1344,7 @@ async function runPreparedHostedHarnessTextTurn(
         prepared,
         captureUnsupported,
       ) => {
+        markHostedTurn('requestPrepared');
         const activeConfig = config.getContentGeneratorConfig();
         contextWindowSize =
           prepared.providerPin === llmPreparedProviderPin(activeConfig)
@@ -1272,6 +1364,13 @@ async function runPreparedHostedHarnessTextTurn(
                   name: 'Agent instructions',
                   text: input.agentInstructions
                     ? `# Agent instructions\n\n${input.agentInstructions}`
+                    : undefined,
+                },
+                {
+                  category: 'instructionFiles',
+                  name: 'User instructions',
+                  text: input.userInstructions
+                    ? `# User instructions\n\n${input.userInstructions}`
                     : undefined,
                 },
                 {
@@ -1325,8 +1424,10 @@ async function runPreparedHostedHarnessTextTurn(
           recoveryRef,
           ...(contextSnapshot ? ([contextSnapshot] as const) : []),
         );
+        markHostedTurn('modelStarted');
         modelOccurrence = completeAttempt?.attemptId ?? modelOccurrence;
         finished = false;
+        finishReason = undefined;
         usage.length = 0;
       };
       prepare.maxSnapshotBytes =
@@ -1347,6 +1448,9 @@ async function runPreparedHostedHarnessTextTurn(
           // already delivered content replays the request, and the RETRY
           // handling below retracts the orphaned prefix (#13319).
           retractDeliveredOutputOnRetry: true,
+          // The Turn route opened this span; without it core opens its own
+          // root and ends the route's span as cancelled.
+          interactionSpan: getActiveInteractionSpan(input.promptId),
           ...(input.prepareModel ||
           input.modelScope?.diagnosticsEnabled ||
           input.publicChildModelRoute ||
@@ -1389,11 +1493,14 @@ async function runPreparedHostedHarnessTextTurn(
             input.signal,
             {
               onModelEvent: async (event) => {
+                if (event.type !== LlmEventType.ChatCompressed)
+                  finishHostedTurnTiming('firstEvent');
                 if (event.type === LlmEventType.Content) {
                   text += event.value;
                   await textDeltas?.delta(event.value);
                 } else if (event.type === LlmEventType.Finished) {
                   finished = true;
+                  finishReason = event.value?.reason;
                   const reported = event.value?.usageMetadata;
                   if (reported) {
                     const snapshot: Record<string, unknown> = { ...reported };
@@ -1407,12 +1514,14 @@ async function runPreparedHostedHarnessTextTurn(
                     usage.push(snapshot);
                   } else usage.push(null);
                 } else if (event.type === LlmEventType.Retry) {
+                  finishReason = undefined;
                   if (!event.isContinuation) {
                     await textDeltas?.retract();
                     text = '';
                   }
                 } else if (event.type === LlmEventType.ModelFallback) {
                   contextWindowSize = undefined;
+                  finishReason = undefined;
                   if (!input.prepareModel && input.modelScope) {
                     const previous = completeAttempt;
                     completeAttempt = undefined;
@@ -1490,11 +1599,14 @@ async function runPreparedHostedHarnessTextTurn(
           preparedRecovery = undefined;
           guidanceRequest = false;
           for await (const event of stream) {
+            if (event.type !== LlmEventType.ChatCompressed)
+              finishHostedTurnTiming('firstEvent');
             if (event.type === LlmEventType.Content) {
               text += event.value;
               await textDeltas?.delta(event.value);
             } else if (event.type === LlmEventType.Finished) {
               finished = true;
+              finishReason = event.value?.reason;
               const reported = event.value?.usageMetadata;
               if (reported) {
                 const snapshot: Record<string, unknown> = { ...reported };
@@ -1509,6 +1621,7 @@ async function runPreparedHostedHarnessTextTurn(
               } else usage.push(null);
             } else if (event.type === LlmEventType.Retry) {
               calls = [];
+              finishReason = undefined;
               if (!event.isContinuation) {
                 // A restarted attempt replaces what the failed one published:
                 // retract the orphaned prefix from the durable feed before the
@@ -1518,6 +1631,7 @@ async function runPreparedHostedHarnessTextTurn(
               }
             } else if (event.type === LlmEventType.ModelFallback) {
               contextWindowSize = undefined;
+              finishReason = undefined;
               if (!input.prepareModel && input.modelScope) {
                 const previous = completeAttempt;
                 completeAttempt = undefined;
@@ -1616,6 +1730,9 @@ async function runPreparedHostedHarnessTextTurn(
         }
         throw cause;
       } finally {
+        // takeMessageId reports a failed commit; do not hide the stream's own
+        // error here.
+        await textDeltas?.flush().catch(() => undefined);
         if (!finalOutputHandled) await completeAttempt?.(finished, usage);
       }
       if (pendingToolResults && input.toolTurn) {
@@ -1624,16 +1741,29 @@ async function runPreparedHostedHarnessTextTurn(
       }
       let suppressDisplay = false;
       if (calls.length === 0) {
+        const stopOccurrence = hostedHookOccurrenceId(
+          HookEventName.Stop,
+          modelOccurrence,
+        );
+        // The current occurrence can already be saved when replaying a round.
+        stopContinuations.delete(stopOccurrence);
         const stopped = await fire(HookEventName.Stop, modelOccurrence, {
-          stop_hook_active: stopHookActive,
+          stop_hook_active: stopContinuations.size > 0,
           last_assistant_message: text,
         });
-        if (stopped?.isBlockingDecision()) {
-          stopHookActive = true;
-          request = [
-            { text: stopped.getEffectiveReason() || 'Continue working.' },
-          ];
-          continue;
+        input.signal.throwIfAborted();
+        const continuation = (
+          stopped as StopHookOutput | undefined
+        )?.getContinuationReason();
+        if (continuation !== undefined) {
+          stopContinuations.add(stopOccurrence);
+          if (stopContinuations.size < stopHookBlockingCap) {
+            request = [{ text: continuation }];
+            continue;
+          }
+          writeStderrLineSafe(
+            formatStopHookBlockingCapWarning('Stop', stopHookBlockingCap),
+          );
         }
         const display = await fire(
           HookEventName.MessageDisplay,
@@ -1672,12 +1802,25 @@ async function runPreparedHostedHarnessTextTurn(
           continue;
         }
       }
-      if (!input.toolTurn)
+      const recordInteractionOutput = () => {
+        const span = getActiveInteractionSpan(input.promptId);
+        if (!span) return;
+        const finalModel = config.getModel();
+        if (finalModel) {
+          span.setAttribute?.('qwen-code.model', finalModel);
+        }
+        if (!suppressDisplay && finishReason) {
+          addAgentOutputMessageAttributes(config, span, text, finishReason);
+        }
+      };
+      if (!input.toolTurn) {
+        recordInteractionOutput();
         return {
           text,
           parts: suppressDisplay ? [] : parts,
           model: config.getModel(),
         };
+      }
       const functions = parts.filter((part) => part.functionCall);
       if (functions.length !== calls.length)
         throw new Error('Hosted model call history is inconsistent.');
@@ -1687,12 +1830,14 @@ async function runPreparedHostedHarnessTextTurn(
           throw new Error('Hosted model call identity changed.');
         part.functionCall!.id = call.callId;
       }
-      if (calls.length === 0)
+      if (calls.length === 0) {
+        recordInteractionOutput();
         return {
           text,
           parts: suppressDisplay ? [] : parts,
           model: config.getModel(),
         };
+      }
       request = await input.toolTurn.execute(
         calls,
         parts,

@@ -12,7 +12,7 @@ import type {
   SlashCommand,
   SlashCommandActionReturn,
 } from './types.js';
-import { getCurrentMemoryFilename } from '@qwen-code/qwen-code-core';
+import { getCurrentMemoryFilename } from '@qwen-code/qwen-code-core/utils/memory-constants.js';
 import { CommandKind } from './types.js';
 import { t } from '../../i18n/index.js';
 

@@ -79,6 +79,14 @@ export function apply() {
       extensions: CODE_EXTENSIONS,
     },
   );
+  // So does .oxlintrc.json.
+  patch(
+    'config paths',
+    '.oxlintrc.json',
+    '".qwen/**"',
+    `"${CONFIG_DIR}/**"`,
+    (t) => t.includes(`"${CONFIG_DIR}/**"`),
+  );
   replaceInTracked(
     'config paths',
     [...SHIPPED_DIRS, ...DOCS_DIRS, '.qwen'],
@@ -97,5 +105,13 @@ export function apply() {
     /\['scriptPath', 950\]|\['the description', 4_800\]|toBeLessThanOrEqual\(29_500\)/g,
     (m) => m.replace(/(950|4_800|29_500)/, '$1 + 128'),
     (t) => t.includes("['scriptPath', 950 + 128]"),
+  );
+  // The agent tool's isolation parameter names the worktree directory.
+  patch(
+    'workflow description budgets',
+    'packages/core/src/tools/agent/agent-description-budget.test.ts',
+    "['isolation', 350]",
+    `['isolation', 350 + ${CONFIG_DIR.length - '.qwen'.length}]`,
+    (t) => t.includes("['isolation', 350 + "),
   );
 }
