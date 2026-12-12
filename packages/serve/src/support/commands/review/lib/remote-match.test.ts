@@ -255,8 +255,8 @@ describe('matchRemotes', () => {
 
   it('reports every match when several remotes serve the same repo', () => {
     const remotes = [
-      'upstream\thttps://github.invalid/QwenLM/qwen-code.git (fetch)',
-      'upstream\thttps://github.invalid/QwenLM/qwen-code.git (push)',
+      'upstream\thttps://github.com/QwenLM/qwen-code.git (fetch)',
+      'upstream\thttps://github.com/QwenLM/qwen-code.git (push)',
       'mirror\tgit@github.com:QwenLM/qwen-code.git (fetch)',
       'mirror\tgit@github.com:QwenLM/qwen-code.git (push)',
     ].join('\n');
@@ -272,7 +272,7 @@ describe('matchRemotes', () => {
     // `git fetch <remote> pull/<n>/head`, so only it can match — and the
     // push line must not add a duplicate.
     const remotes = [
-      'origin\thttps://github.invalid/QwenLM/qwen-code.git (fetch)',
+      'origin\thttps://github.com/QwenLM/qwen-code.git (fetch)',
       'origin\thttps://github.com/someone-else/push-target.git (push)',
     ].join('\n');
     const { matched } = matchRemotes(remotes, {
@@ -285,7 +285,7 @@ describe('matchRemotes', () => {
   it('does not match when only the push URL points at the repo', () => {
     const remotes = [
       'origin\thttps://github.com/someone-else/fetch-side.git (fetch)',
-      'origin\thttps://github.invalid/QwenLM/qwen-code.git (push)',
+      'origin\thttps://github.com/QwenLM/qwen-code.git (push)',
     ].join('\n');
     const { matched } = matchRemotes(remotes, {
       owner: 'QwenLM',
@@ -300,8 +300,8 @@ describe('matchRemotes', () => {
     // marker and must not lose the remote (a silent exit-6 demotion for
     // every partial clone).
     const remotes = [
-      'origin\thttps://github.invalid/QwenLM/qwen-code.git (fetch) [blob:none]',
-      'origin\thttps://github.invalid/QwenLM/qwen-code.git (push)',
+      'origin\thttps://github.com/QwenLM/qwen-code.git (fetch) [blob:none]',
+      'origin\thttps://github.com/QwenLM/qwen-code.git (push)',
     ].join('\n');
     const { matched } = matchRemotes(remotes, {
       owner: 'QwenLM',
