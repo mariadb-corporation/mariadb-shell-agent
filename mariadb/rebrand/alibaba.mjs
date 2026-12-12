@@ -105,6 +105,7 @@ const OFFERED_PROVIDER_IDS = [
 const SAMPLE_DATA = [
   /^packages\/cli\/src\/commands\/review\/(?!lib\/sandboxed-exec\.test\.).*\.test\.[cm]?[jt]sx?$/,
   /^packages\/cli\/src\/serve\/hosted-workspace-tool-turn\.test\.ts$/,
+  /^packages\/cli\/src\/serve\/server\/(?:pr-watch-observation|session-pr-refresh)\.approvers\.test\.ts$/,
 ];
 export function apply() {
   const readme = /^packages\/vscode-ide-companion\/README\.md$/;
@@ -320,6 +321,15 @@ export function apply() {
       !/(?:enableAutoUpdate|usageStatisticsEnabled): \{[^}]*?default: true/.test(
         t,
       ),
+  );
+
+  // The recorded defaults of the settings baseline test.
+  patch(
+    'settings schema defaults',
+    'packages/cli/src/config/settings-baseline.test.ts',
+    /('(?:general\.enableAutoUpdate|privacy\.usageStatisticsEnabled)': )true,/g,
+    '$1false,',
+    (t) => !/'general\.enableAutoUpdate': true,/.test(t),
   );
 
   // The settings reference documents the same defaults (settings-docs-sync.test checks them).
