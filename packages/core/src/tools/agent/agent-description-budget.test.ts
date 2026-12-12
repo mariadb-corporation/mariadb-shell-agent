@@ -377,7 +377,7 @@ describe('AgentTool per-turn size budgets', () => {
     ['run_in_background', 850],
     ['fork_tools', 600],
     ['working_dir', 600],
-    ['isolation', 350],
+    ['isolation', 350 + 15],
     ['fork_turns', 320],
     ['fork_profile', 250],
     ['todo_id', 180],

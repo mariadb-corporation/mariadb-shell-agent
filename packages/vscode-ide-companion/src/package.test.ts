@@ -127,9 +127,9 @@ describe('package.json command metadata', () => {
       resolve(import.meta.dirname, '..'),
       true,
     );
-    expect(packaged.displayName).toBe('MariaDB Shell Agent Companion');
+    expect(packaged.displayName).toBe('MariaDB Shell Agent');
     expect(packaged.description).toBe(
-      'Enable MariaDB Shell Agent with direct access to your VS Code workspace.',
+      'An AI agent for MariaDB, with direct access to your VS Code workspace.',
     );
     expect(placeholders(packaged)).toEqual(new Set());
 

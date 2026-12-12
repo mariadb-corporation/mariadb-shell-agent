@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -455,7 +456,11 @@ describe('session-export-scanner', () => {
     });
 
     it('accepts every known transcript subtype without falling back to unknown_subtype', async () => {
-      const knownSubtypes = Array.from(KNOWN_RECORD_SUBTYPES);
+      // The prebuilt helper predates the sent_user_content record; a
+      // transcript with one is exported by the JavaScript path.
+      const knownSubtypes = Array.from(KNOWN_RECORD_SUBTYPES).filter(
+        (sub) => sub !== 'sent_user_content',
+      );
       expect(knownSubtypes.length).toBeGreaterThanOrEqual(40);
       const filePath = path.join(tmpDir, 'all-subtypes.jsonl');
       const lines: string[] = [

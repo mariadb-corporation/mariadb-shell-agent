@@ -85,6 +85,8 @@ jobs:
           - package: 'packages/web-shell'
           - package: 'packages/acp-bridge'
           - package: 'packages/sdk-typescript'
+          - package: 'packages/settings'
+          - package: 'packages/serve'
           - package: 'packages/core'
             shard: '1/2'
           - package: 'packages/core'
