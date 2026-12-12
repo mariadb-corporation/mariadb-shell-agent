@@ -32,6 +32,8 @@ const PACKAGES = [
   'packages/web-shell',
   'packages/acp-bridge',
   'packages/sdk-typescript',
+  'packages/settings',
+  'packages/serve',
   'packages/core',
   'packages/cli',
 ];

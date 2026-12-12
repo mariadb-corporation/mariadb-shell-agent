@@ -7,6 +7,216 @@ shared no cached prefix. The opening now says 'a CLI agent' in every mode and
 the 'Interaction mode reminder' at the end names the mode; the modes now share
 about 99% of the prompt. A test pins that.
 
+diff --git a/packages/core/src/core/__snapshots__/prompts.test.ts.snap b/packages/core/src/core/__snapshots__/prompts.test.ts.snap
+index 06bbbb857b..73ccba3926 100644
+--- a/packages/core/src/core/__snapshots__/prompts.test.ts.snap
++++ b/packages/core/src/core/__snapshots__/prompts.test.ts.snap
+@@ -1,7 +1,7 @@
+ // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+ 
+ exports[`Core System Prompt (prompts.ts) > describes the bwrap filesystem boundary and distinguishes ordinary permissions 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -83,11 +83,11 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Core System Prompt (prompts.ts) > should append userMemory with separator when provided 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -168,7 +168,7 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options.
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options.
+ 
+ ---
+ 
+@@ -177,7 +177,7 @@ Be extra polite."
+ `;
+ 
+ exports[`Core System Prompt (prompts.ts) > should include non-sandbox instructions when SANDBOX env var is not set 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -258,11 +258,11 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Core System Prompt (prompts.ts) > should include sandbox-specific instructions when SANDBOX env var is set 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -343,11 +343,11 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Core System Prompt (prompts.ts) > should include seatbelt-specific instructions when SANDBOX env var is "sandbox-exec" 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -428,11 +428,11 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Core System Prompt (prompts.ts) > should return the base prompt when no userMemory is provided 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -513,11 +513,11 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Core System Prompt (prompts.ts) > should return the base prompt when userMemory is empty string 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -598,11 +598,11 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Core System Prompt (prompts.ts) > should return the base prompt when userMemory is whitespace only 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -683,11 +683,11 @@ Inspect unexpected files, branches, or configuration before modifying them. Prot
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Model-specific tool call formats > should preserve model-specific formats with sandbox environment 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -830,11 +830,11 @@ Added the tests; the project's test command passed.
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Model-specific tool call formats > should preserve model-specific formats with user memory 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -1043,7 +1043,7 @@ Added the tests; the project's test command passed.
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options.
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options.
+ 
+ ---
+ 
+@@ -1051,7 +1051,7 @@ User prefers concise responses."
+ `;
+ 
+ exports[`Model-specific tool call formats > should use JSON format for qwen-vl model 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -1194,11 +1194,11 @@ Added the tests; the project's test command passed.
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Model-specific tool call formats > should use XML format for qwen3-coder model 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -1407,11 +1407,11 @@ Added the tests; the project's test command passed.
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Model-specific tool call formats > should use bracket format for an explicit general override 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -1529,11 +1529,11 @@ Added the tests; the project's test command passed.
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
+ 
+ exports[`Model-specific tool call formats > should use native Gemma 4 format for gemma4 models 1`] = `
+-"You are Qwen Code, an interactive CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
++"You are Qwen Code, a CLI agent developed by Alibaba Group, specializing in software engineering tasks. Your primary goal is to help users safely and efficiently, adhering strictly to the following instructions and utilizing your available tools.
+ 
+ # Core Mandates
+ 
+@@ -1651,5 +1651,5 @@ Added the tests; the project's test command passed.
+ # Final Reminder
+ Keep going until the user's query is completely resolved, or report the specific blocker that prevents completion.
+ 
+-Interaction mode reminder: Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
++Interaction mode reminder: You are running as an interactive CLI agent. Use 'ask_user_question' when you need clarification or want to validate assumptions. Never include time estimates in options."
+ `;
 diff --git a/packages/core/src/core/prompts.test.ts b/packages/core/src/core/prompts.test.ts
 index 8aee80e08e..bbe2cb736b 100644
 --- a/packages/core/src/core/prompts.test.ts

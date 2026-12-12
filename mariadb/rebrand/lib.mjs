@@ -47,6 +47,8 @@ export const SHIPPED_DIRS = [
   'packages/node-repl',
   'packages/mobile-mcp',
   'packages/cua-driver/typescript',
+  'packages/serve',
+  'packages/settings',
   'integrations',
   'scripts',
 ];

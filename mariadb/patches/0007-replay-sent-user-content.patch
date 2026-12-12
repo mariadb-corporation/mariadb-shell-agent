@@ -394,3 +394,20 @@ index 9b3190ebdc..02f4f09544 100644
    'session_execution_engine',
    'session_sources_snapshot',
    GENERATED_UI_STATE_SUBTYPE,
+diff --git a/packages/core/src/services/session-export-scanner.test.ts b/packages/core/src/services/session-export-scanner.test.ts
+index 8180d26859..45ff08699b 100644
+--- a/packages/core/src/services/session-export-scanner.test.ts
++++ b/packages/core/src/services/session-export-scanner.test.ts
+@@ -455,7 +455,11 @@ describe('session-export-scanner', () => {
+     });
+ 
+     it('accepts every known transcript subtype without falling back to unknown_subtype', async () => {
+-      const knownSubtypes = Array.from(KNOWN_RECORD_SUBTYPES);
++      // The prebuilt helper predates the sent_user_content record; a
++      // transcript with one is exported by the JavaScript path.
++      const knownSubtypes = Array.from(KNOWN_RECORD_SUBTYPES).filter(
++        (sub) => sub !== 'sent_user_content',
++      );
+       expect(knownSubtypes.length).toBeGreaterThanOrEqual(40);
+       const filePath = path.join(tmpDir, 'all-subtypes.jsonl');
+       const lines: string[] = [

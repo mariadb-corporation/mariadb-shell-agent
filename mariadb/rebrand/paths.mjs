@@ -106,4 +106,12 @@ export function apply() {
     (m) => m.replace(/(950|4_800|29_500)/, '$1 + 128'),
     (t) => t.includes("['scriptPath', 950 + 128]"),
   );
+  // The agent tool's isolation parameter names the worktree directory.
+  patch(
+    'workflow description budgets',
+    'packages/core/src/tools/agent/agent-description-budget.test.ts',
+    "['isolation', 350]",
+    `['isolation', 350 + ${CONFIG_DIR.length - '.qwen'.length}]`,
+    (t) => t.includes("['isolation', 350 + "),
+  );
 }
