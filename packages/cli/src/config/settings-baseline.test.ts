@@ -271,7 +271,7 @@ const RECORDED_DEFAULTS: Record<string, unknown> = {
   'general.debugKeystrokeLogging': false,
   'general.defaultFileEncoding': 'utf-8',
   'general.displayLanguage': 'off',
-  'general.enableAutoUpdate': true,
+  'general.enableAutoUpdate': false,
   'general.gitCoAuthor': {
     commit: true,
     pr: true,
@@ -468,7 +468,7 @@ const RECORDED_DEFAULTS: Record<string, unknown> = {
   'policy.consensusQuorum': undefined,
   'policy.permissionStrategy': 'first-responder',
   privacy: {},
-  'privacy.usageStatisticsEnabled': true,
+  'privacy.usageStatisticsEnabled': false,
   providerProtocol: {},
   proxy: undefined,
   review: {},
