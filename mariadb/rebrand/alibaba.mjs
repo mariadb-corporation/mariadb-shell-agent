@@ -103,7 +103,7 @@ const OFFERED_PROVIDER_IDS = [
 // follow the source. (sandboxed-exec.test.ts asserts the sandbox image constant, so it follows
 // the source.)
 const SAMPLE_DATA = [
-  /^packages\/cli\/src\/commands\/review\/(?!lib\/sandboxed-exec\.test\.).*\.test\.[cm]?[jt]sx?$/,
+  /^packages\/(?:cli\/src|serve\/src\/support)\/commands\/review\/(?!lib\/sandboxed-exec\.test\.).*\.test\.[cm]?[jt]sx?$/,
   /^packages\/cli\/src\/serve\/hosted-workspace-tool-turn\.test\.ts$/,
   /^packages\/cli\/src\/serve\/server\/(?:pr-watch-observation|session-pr-refresh)\.approvers\.test\.ts$/,
 ];

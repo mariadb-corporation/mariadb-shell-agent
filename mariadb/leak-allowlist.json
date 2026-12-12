@@ -79,7 +79,7 @@
   },
   {
     "check": "qwenlm-url",
-    "file": "^packages/cli/src/commands/review/.*\\.test\\.[cm]?[jt]sx?$",
+    "file": "^packages/(?:cli/src|serve/src/support)/commands/review/.*\\.test\\.[cm]?[jt]sx?$",
     "reason": "Sample data in the /review tests (GitHub PR URLs, remotes) for code that works with any repository."
   },
   {
