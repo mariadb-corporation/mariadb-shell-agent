@@ -13,10 +13,10 @@ request. The memory catalog is not part of it (upstream keeps its snapshots
 in history and records them separately). Tool-result turns are not covered.
 
 diff --git a/packages/core/src/core/client.test.ts b/packages/core/src/core/client.test.ts
-index 4910e59f6b..9f45697603 100644
+index 4c0dba936e..69cddf8646 100644
 --- a/packages/core/src/core/client.test.ts
 +++ b/packages/core/src/core/client.test.ts
-@@ -14017,6 +14017,34 @@ Other open files:
+@@ -14245,6 +14245,34 @@ Other open files:
          );
        });
  
@@ -52,10 +52,10 @@ index 4910e59f6b..9f45697603 100644
          const mockMessageBus = promptSubmitBus({ output: undefined });
  
 diff --git a/packages/core/src/core/client.ts b/packages/core/src/core/client.ts
-index 91a64a6f0f..3bd8840323 100644
+index 3cc4ec8ce3..d124b2beaa 100644
 --- a/packages/core/src/core/client.ts
 +++ b/packages/core/src/core/client.ts
-@@ -5876,6 +5876,17 @@ export class LlmClient {
+@@ -5865,6 +5865,17 @@ export class LlmClient {
        // actual history push (see `userContentPushSnapshotKey`); a
        // client-side snapshot taken here would still cover the send-lock
        // and compression awaits between `turn.run` and that push.
@@ -74,7 +74,7 @@ index 91a64a6f0f..3bd8840323 100644
        pushInitiated = true;
        agentOutput.beginResponse();
 diff --git a/packages/core/src/services/chatRecordingService.test.ts b/packages/core/src/services/chatRecordingService.test.ts
-index 70aa3067d3..6dc13783ba 100644
+index cc0d47474b..70261e25fd 100644
 --- a/packages/core/src/services/chatRecordingService.test.ts
 +++ b/packages/core/src/services/chatRecordingService.test.ts
 @@ -39,6 +39,7 @@ import {
@@ -138,10 +138,10 @@ index 70aa3067d3..6dc13783ba 100644
      const hookText = [
        '<qwen:user-prompt-submit-context>',
 diff --git a/packages/core/src/services/chatRecordingService.ts b/packages/core/src/services/chatRecordingService.ts
-index 4a35a386b7..26745fddab 100644
+index d20a0c6da3..c2b72fbf3e 100644
 --- a/packages/core/src/services/chatRecordingService.ts
 +++ b/packages/core/src/services/chatRecordingService.ts
-@@ -487,6 +487,7 @@ export interface ChatRecord {
+@@ -509,6 +509,7 @@ export interface ChatRecord extends TelemetryDeletionIds {
      | 'session_source'
      | 'session_execution_engine'
      | 'omni_recall'
@@ -149,7 +149,7 @@ index 4a35a386b7..26745fddab 100644
      | 'session_model'
      | 'session_approval_mode'
      | 'session_workflow_mode'
-@@ -636,7 +637,8 @@ export interface ChatRecord {
+@@ -665,7 +666,8 @@ export interface ChatRecord extends TelemetryDeletionIds {
      | GoalTurnEndRecordPayload
      | TurnResultRecordPayload
      | AgentMessageRecordPayload
@@ -159,7 +159,7 @@ index 4a35a386b7..26745fddab 100644
  
    /** Background subagent that produced this record (e.g. "explore-7f3c"). */
    agentId?: string;
-@@ -697,6 +699,15 @@ export interface NotificationRecordPayload {
+@@ -726,6 +728,15 @@ export interface NotificationRecordPayload {
    };
  }
  
@@ -172,10 +172,10 @@ index 4a35a386b7..26745fddab 100644
 +  parts: Array<Part | { recordedPart: number }>;
 +}
 +
- export interface UserPromptRecordPayload {
-   /**
-    * Core/headless: submitted projection, otherwise expanded pre-hook text.
-@@ -4745,6 +4756,43 @@ export class ChatRecordingService {
+ export interface BackgroundNotificationDeliveryRecordPayload {
+   taskId: string;
+ }
+@@ -4824,6 +4835,43 @@ export class ChatRecordingService {
     * this record the transcript would never show what memory the model was
     * given — the trajectory exporter reads it back as `turn.recall`.
     */
@@ -220,10 +220,10 @@ index 4a35a386b7..26745fddab 100644
      try {
        const record: ChatRecord = {
 diff --git a/packages/core/src/services/session-api-history.test.ts b/packages/core/src/services/session-api-history.test.ts
-index b8c9aecca7..2e78ec9c0f 100644
+index a4ac9c1472..f3027cd5fe 100644
 --- a/packages/core/src/services/session-api-history.test.ts
 +++ b/packages/core/src/services/session-api-history.test.ts
-@@ -1466,3 +1466,69 @@ describe('prompt resolution across tool-loop continuations', () => {
+@@ -1592,3 +1592,69 @@ describe('prompt resolution across tool-loop continuations', () => {
      expect(findApiHistoryPromptIndex(history, 'session########1')).toBe(-1);
    });
  });
@@ -294,18 +294,18 @@ index b8c9aecca7..2e78ec9c0f 100644
 +  });
 +});
 diff --git a/packages/core/src/services/session-api-history.ts b/packages/core/src/services/session-api-history.ts
-index d0c0c1705d..ebc6f3a0ea 100644
+index 9bd5fe657b..d4da87496d 100644
 --- a/packages/core/src/services/session-api-history.ts
 +++ b/packages/core/src/services/session-api-history.ts
-@@ -10,6 +10,7 @@ import type {
-   ChatCompressionRecordPayload,
-   ChatRecord,
+@@ -14,6 +14,7 @@ import type {
    GoalTurnEndRecordPayload,
+   MicrocompactionRecordPayload,
+   NotificationRecordPayload,
 +  SentUserContentRecordPayload,
    SlashCommandRecordPayload,
    TurnResultRecordPayload,
    UserPromptRecordPayload,
-@@ -448,6 +449,10 @@ export class SessionApiHistoryAccumulator {
+@@ -586,6 +587,10 @@ export class SessionApiHistoryAccumulator {
          }
          return;
        }
@@ -316,7 +316,7 @@ index d0c0c1705d..ebc6f3a0ea 100644
        if (!isApiHistoryCompressionCandidate(record)) return;
        const payload = record.systemPayload as ChatCompressionRecordPayload;
        this.compressionCandidate = payload.compressedHistory;
-@@ -518,6 +523,41 @@ export class SessionApiHistoryAccumulator {
+@@ -674,6 +679,41 @@ export class SessionApiHistoryAccumulator {
      this.lastMaterialRecord = record;
    }
  
@@ -359,10 +359,10 @@ index d0c0c1705d..ebc6f3a0ea 100644
      return [...this.completedToolCallIds];
    }
 diff --git a/packages/core/src/utils/message-group-deletion.ts b/packages/core/src/utils/message-group-deletion.ts
-index f8830ab0e5..bc3f2d0db0 100644
+index 75d9cbd533..5d4d91c135 100644
 --- a/packages/core/src/utils/message-group-deletion.ts
 +++ b/packages/core/src/utils/message-group-deletion.ts
-@@ -118,6 +118,7 @@ const GROUP_SYSTEM_SUBTYPES = new Set([
+@@ -186,6 +186,7 @@ const GROUP_SYSTEM_SUBTYPES = new Set([
    'ui_telemetry',
    'at_command',
    'omni_recall',
@@ -371,10 +371,10 @@ index f8830ab0e5..bc3f2d0db0 100644
    'turn_result',
    'turn_attempt',
 diff --git a/packages/core/src/utils/transcript-records.test.ts b/packages/core/src/utils/transcript-records.test.ts
-index 3882f78d17..6a0d42727b 100644
+index ef41bc939e..e72b77d0c5 100644
 --- a/packages/core/src/utils/transcript-records.test.ts
 +++ b/packages/core/src/utils/transcript-records.test.ts
-@@ -478,6 +478,7 @@ describe('validateTranscriptRecord', () => {
+@@ -481,6 +481,7 @@ describe('validateTranscriptRecord', () => {
      session_source: true,
      session_execution_engine: true,
      omni_recall: true,
@@ -383,10 +383,10 @@ index 3882f78d17..6a0d42727b 100644
      session_approval_mode: true,
      session_workflow_mode: true,
 diff --git a/packages/core/src/utils/transcript-records.ts b/packages/core/src/utils/transcript-records.ts
-index f1b8ce978d..9ae5bceb54 100644
+index 9b3190ebdc..02f4f09544 100644
 --- a/packages/core/src/utils/transcript-records.ts
 +++ b/packages/core/src/utils/transcript-records.ts
-@@ -148,6 +148,7 @@ const KNOWN_RECORD_SUBTYPES = new Set([
+@@ -151,6 +151,7 @@ export const KNOWN_RECORD_SUBTYPES: ReadonlySet<string> = new Set([
    'session_source',
    'session_model',
    'omni_recall',

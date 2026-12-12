@@ -221,10 +221,10 @@ index 0000000000..80e30a0a0e
 +  uiGroup: 'third-party',
 +};
 diff --git a/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx b/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx
-index 20caa02f2c..94a247471f 100644
+index 3515d22d20..67eaa98d35 100644
 --- a/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx
 +++ b/packages/vscode-ide-companion/src/webview/EmbeddedApp.test.tsx
-@@ -1298,6 +1298,147 @@ describe('EmbeddedApp host wiring', () => {
+@@ -1318,6 +1318,147 @@ describe('EmbeddedApp host wiring', () => {
      },
    );
  
@@ -373,7 +373,7 @@ index 20caa02f2c..94a247471f 100644
      await renderApp();
  
 diff --git a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
-index 7560642df7..1537718acd 100644
+index 15fc3e2dbd..f47f47faca 100644
 --- a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 +++ b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 @@ -26,6 +26,11 @@ import {
@@ -385,10 +385,10 @@ index 7560642df7..1537718acd 100644
 +  AuthWizardProvider,
 +  AuthWizardSubmission,
 +} from './authWizardTypes.js';
- import { SessionHistoryDropdown } from './components/SessionHistoryDropdown.js';
  import {
-   createChromeStrings,
-@@ -231,6 +236,13 @@ const VSCODE_EMBEDDED_CSS = `
+   normalizeTranscriptQuery,
+   SessionHistoryDropdown,
+@@ -236,6 +241,13 @@ const VSCODE_EMBEDDED_CSS = `
      background: var(--vscode-toolbar-hoverBackground);
      outline: none;
    }
@@ -402,7 +402,7 @@ index 7560642df7..1537718acd 100644
    .qwen-vscode-toolbar-start {
      display: inline-flex;
      min-width: 0;
-@@ -392,6 +404,14 @@ export function EmbeddedApp() {
+@@ -418,6 +430,14 @@ export function EmbeddedApp() {
        }
      | undefined
    >(undefined);
@@ -417,7 +417,7 @@ index 7560642df7..1537718acd 100644
    const [hostNotice, setHostNotice] = useState<HostNotice>();
    const [accountInfo, setAccountInfo] = useState<AccountInfo>();
    const [insightProgress, setInsightProgress] = useState<InsightProgress>();
-@@ -452,7 +472,6 @@ export function EmbeddedApp() {
+@@ -481,7 +501,6 @@ export function EmbeddedApp() {
      [daemonBaseUrl, daemonToken],
    );
  
@@ -425,7 +425,7 @@ index 7560642df7..1537718acd 100644
    const subscriptionTransport = useMemo(
      () =>
        daemonClient && {
-@@ -477,7 +496,6 @@ export function EmbeddedApp() {
+@@ -506,7 +525,6 @@ export function EmbeddedApp() {
      setSubscriptionFlowId(undefined);
      setSubscriptionDraft(undefined);
      return () => {
@@ -433,7 +433,7 @@ index 7560642df7..1537718acd 100644
        subscriptionActivation.current?.reject(
          new DOMException('Cancelled', 'AbortError'),
        );
-@@ -491,33 +509,10 @@ export function EmbeddedApp() {
+@@ -520,33 +538,10 @@ export function EmbeddedApp() {
      };
    }, [daemonClient, runtime?.workspaceCwd, vscode]);
  
@@ -470,7 +470,7 @@ index 7560642df7..1537718acd 100644
    };
  
    const activateSubscription = (signal: AbortSignal) =>
-@@ -1067,6 +1062,25 @@ export function EmbeddedApp() {
+@@ -1132,6 +1127,25 @@ export function EmbeddedApp() {
          }
        } else if (message.type === 'accountInfo' && message.data) {
          setAccountInfo(message.data as AccountInfo);
@@ -496,7 +496,7 @@ index 7560642df7..1537718acd 100644
        } else if (message.type === 'authState') {
          const state = (message.data as { authenticated?: unknown } | null)
            ?.authenticated;
-@@ -1100,6 +1114,7 @@ export function EmbeddedApp() {
+@@ -1165,6 +1179,7 @@ export function EmbeddedApp() {
          setAuthConnecting(false);
          setAuthError(undefined);
          if (message.type === 'authSuccess') {
@@ -504,7 +504,7 @@ index 7560642df7..1537718acd 100644
            if (subscriptionData?.chatProviderConfigured === true) {
              setSubscriptionDraft(undefined);
            }
-@@ -1121,6 +1136,7 @@ export function EmbeddedApp() {
+@@ -1186,6 +1201,7 @@ export function EmbeddedApp() {
          setAuthenticated((current) => current ?? false);
          setAuthConnecting(false);
          setAuthError(undefined);
@@ -512,7 +512,7 @@ index 7560642df7..1537718acd 100644
          clearInsight();
        } else if (
          message.type === 'authError' ||
-@@ -1148,6 +1164,13 @@ export function EmbeddedApp() {
+@@ -1213,6 +1229,13 @@ export function EmbeddedApp() {
          }
          setAuthConnecting(false);
          setAuthError(text);
@@ -526,7 +526,7 @@ index 7560642df7..1537718acd 100644
          clearInsight();
        } else if (message.type === 'insightProgress' && message.data) {
          const data = message.data as {
-@@ -1728,6 +1751,7 @@ export function EmbeddedApp() {
+@@ -1805,6 +1828,7 @@ export function EmbeddedApp() {
          <QwenOnboarding
            connecting={false}
            t={t}
@@ -534,7 +534,7 @@ index 7560642df7..1537718acd 100644
            onGetStarted={() => {
              void openAuthentication();
            }}
-@@ -1791,6 +1815,7 @@ export function EmbeddedApp() {
+@@ -1868,6 +1892,7 @@ export function EmbeddedApp() {
              connecting={authConnecting}
              error={authError}
              t={t}
@@ -542,7 +542,7 @@ index 7560642df7..1537718acd 100644
              onGetStarted={() => {
                void openAuthentication();
              }}
-@@ -2392,6 +2417,28 @@ export function EmbeddedApp() {
+@@ -2469,6 +2494,28 @@ export function EmbeddedApp() {
            </div>
          </div>
        )}
@@ -3370,10 +3370,10 @@ index 89d07420ca..cc698283fb 100644
        this.sendMessageToWebView({
          type: 'modeChanged',
 diff --git a/packages/vscode-ide-companion/src/webview/strings.ts b/packages/vscode-ide-companion/src/webview/strings.ts
-index 808893aa4a..369a86812e 100644
+index 4d362a544e..dd0f213f93 100644
 --- a/packages/vscode-ide-companion/src/webview/strings.ts
 +++ b/packages/vscode-ide-companion/src/webview/strings.ts
-@@ -77,6 +77,35 @@ const EN = {
+@@ -78,6 +78,35 @@ const EN = {
    'onboarding.subtitle': 'Connect a model provider to start coding with Qwen.',
    'onboarding.cta': 'Get Started',
    'onboarding.connecting': 'Connecting…',
@@ -3409,7 +3409,7 @@ index 808893aa4a..369a86812e 100644
    'auth.signedIn': 'Signed in successfully.',
    'auth.signedOut': 'Signed out of Qwen. Use /auth to sign in again.',
    'auth.failed': 'Failed to connect to Qwen Code.',
-@@ -168,6 +197,35 @@ const ZH: Record<ChromeStringKey, string> = {
+@@ -170,6 +199,35 @@ const ZH: Record<ChromeStringKey, string> = {
    'onboarding.subtitle': '连接一个模型服务商，开始使用 Qwen 编码。',
    'onboarding.cta': '开始使用',
    'onboarding.connecting': '连接中…',
@@ -3445,7 +3445,7 @@ index 808893aa4a..369a86812e 100644
    'auth.signedIn': '登录成功。',
    'auth.signedOut': '已退出 Qwen 登录。使用 /auth 重新登录。',
    'auth.failed': '连接 Qwen Code 失败。',
-@@ -254,6 +312,35 @@ const ZH_TW: Record<ChromeStringKey, string> = {
+@@ -257,6 +315,35 @@ const ZH_TW: Record<ChromeStringKey, string> = {
    'onboarding.subtitle': '連線一個模型服務商，開始使用 Qwen 編碼。',
    'onboarding.cta': '開始使用',
    'onboarding.connecting': '連線中…',
