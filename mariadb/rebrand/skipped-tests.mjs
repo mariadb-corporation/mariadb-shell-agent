@@ -66,7 +66,7 @@ const SKIPPED = [
       ],
       // Two concurrent prepares: one settings read can miss the test's mock and see no
       // enableAutoUpdate, which upstream treats as on.
-      'packages/cli/src/serve/routes/daemon-update.test.ts': [
+      'packages/serve/src/routes/daemon-update.test.ts': [
         'stages one download without activation and retains readiness across app replacement',
       ],
     },
@@ -79,7 +79,7 @@ const SKIPPED = [
       // entries.
       'packages/cli/src/ui/auth/AuthDialog.test.tsx': '*',
       'packages/cli/src/ui/opentui/dialogs-auth.test.tsx': '*',
-      'packages/cli/src/serve/server/auth-provider-helpers.test.ts': [
+      'packages/serve/src/server/auth-provider-helpers.test.ts': [
         'lists QwenCloud first and pins every group membership',
       ],
       // The provider menu they pin starts with QwenCloud.
@@ -110,7 +110,7 @@ const SKIPPED = [
         'windows the provider sub-menu from the region, so Enter only opens a painted provider',
       ],
       // Its core mock registers only DeepSeek.
-      'packages/cli/src/acp-integration/acpAgent.test.ts': [
+      'packages/cli/src/acp-integration/acp-agent-providers.test.ts': [
         'qwen/providers extension methods list and connect model providers',
         'qwen/providers/list exposes API prefill for %s',
         'qwen/providers/list includes existing provider settings',
@@ -170,7 +170,7 @@ const SKIPPED = [
     reason:
       'The daemon reports the Qwen subscription as disabled (alibaba.mjs): its hosts (qwen.ai) do not resolve here.',
     tests: {
-      'packages/cli/src/serve/routes/subscription-auth.test.ts': [
+      'packages/serve/src/routes/subscription-auth.test.ts': [
         'reports account login independently of the subscription capability',
         'enables login when DEV=%s',
         'enables login without OAuth environment configuration',

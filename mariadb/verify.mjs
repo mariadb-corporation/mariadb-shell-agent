@@ -31,6 +31,7 @@ const PACKAGES = [
   'packages/vscode-ide-companion',
   'packages/web-shell',
   'packages/acp-bridge',
+  'packages/acp-protocol',
   'packages/sdk-typescript',
   'packages/settings',
   'packages/serve',

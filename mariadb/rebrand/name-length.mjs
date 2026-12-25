@@ -68,9 +68,9 @@ export function apply() {
   patch(
     'name length',
     'packages/core/src/skills/bundled-skills.integration.test.ts',
-    'const BUNDLED_LISTING_BUDGET = 6_800;',
-    'const BUNDLED_LISTING_BUDGET = 6_900;',
-    (t) => t.includes('const BUNDLED_LISTING_BUDGET = 6_900;'),
+    "['bundled', bundledDir, 3_550],",
+    "['bundled', bundledDir, 3_650],",
+    (t) => t.includes("['bundled', bundledDir, 3_650],"),
   );
 
   // The resident memory policy names the config directory and the product: its per-turn budget

@@ -190,7 +190,7 @@ export function apply() {
   const sidebarMark = pngDataUri('icon-192.png');
   patch(
     'web-shell sidebar logo',
-    'packages/web-shell/client/components/sidebar/WebShellSidebar.tsx',
+    'packages/web-shell/client/sidebar-core/SidebarHeader.tsx',
     // Upstream draws a Qwen mark per theme; ours is the same in both.
     /\/\*\*\n \* The dark theme uses the compact Qwen mark[\s\S]*?\*\/\nfunction IconQwenLogo\(\{ theme \}: \{ theme: WebShellTheme \}\) \{\n[\s\S]*?\n\}(?=\n)/,
     () =>
@@ -315,7 +315,7 @@ export function apply() {
     patch(
       'welcome seal',
       'packages/web-shell/client/components/WelcomeHeader.tsx',
-      /(import styles from '\.\/WelcomeHeader\.module\.css';\n)([\s\S]*?<div className=\{styles\.header\}[^>\n]*>\n)/,
+      /(import styles from '\.\/WelcomeHeader\.module\.css';\n)([\s\S]*?<div\s+className=\{styles\.header\}[^>]*>\n)/,
       (_, imp, body) =>
         `${imp}import { WelcomeSeal } from './WelcomeSeal';\n${body}      <WelcomeSeal className={styles.seal} />\n`,
       (t) => t.includes('<WelcomeSeal'),

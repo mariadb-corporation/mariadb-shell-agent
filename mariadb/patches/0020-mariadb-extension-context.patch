@@ -244,7 +244,7 @@ index 0000000000..387665f956
 +  };
 +}
 diff --git a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
-index a49e5718b7..7b83b39a01 100644
+index 35f63858d7..d5b494991c 100644
 --- a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 +++ b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 @@ -26,6 +26,7 @@ import {
@@ -255,7 +255,7 @@ index a49e5718b7..7b83b39a01 100644
  import { QwenOnboarding } from './components/QwenOnboarding.js';
  import { AuthWizard } from './components/AuthWizard.js';
  import type {
-@@ -419,6 +420,7 @@ export function EmbeddedApp() {
+@@ -453,6 +454,7 @@ export function EmbeddedApp() {
    const [insightReportPath, setInsightReportPath] = useState<string>();
    const [activeFile, setActiveFile] = useState<ActiveFileContext>();
    const [includeActiveFile, setIncludeActiveFile] = useState(true);
@@ -263,7 +263,7 @@ index a49e5718b7..7b83b39a01 100644
    const [sessionTitle, setSessionTitle] = useState(() => t('session.new'));
    const [sessionHistoryOpen, setSessionHistoryOpen] = useState(false);
    const [sessionSearchQuery, setSessionSearchQuery] = useState('');
-@@ -1997,7 +1999,7 @@ export function EmbeddedApp() {
+@@ -2198,7 +2200,7 @@ export function EmbeddedApp() {
              idle: t('composer.placeholder'),
            }}
            composerRef={composerRef}
@@ -272,7 +272,7 @@ index a49e5718b7..7b83b39a01 100644
              if (submission.source === 'mcp-app') return undefined;
              if (editingMessage) {
                const { blockId } = editingMessage;
-@@ -2165,7 +2167,7 @@ export function EmbeddedApp() {
+@@ -2366,7 +2368,7 @@ export function EmbeddedApp() {
                prompt,
                inputAnnotations,
              };
@@ -281,7 +281,7 @@ index a49e5718b7..7b83b39a01 100644
            renderComposerHeader={() =>
              editingMessage ? (
                <div
-@@ -2287,6 +2289,7 @@ export function EmbeddedApp() {
+@@ -2488,6 +2490,7 @@ export function EmbeddedApp() {
                      </span>
                    </button>
                  )}
@@ -509,10 +509,10 @@ index 0000000000..15fed9fe0b
 +  return { withDiagram, chip };
 +}
 diff --git a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
-index 518c4a243e..c3e18d065d 100644
+index ca7c1974ac..f0a06de0cd 100644
 --- a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
 +++ b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
-@@ -275,6 +275,7 @@ vi.mock('vscode', () => ({
+@@ -277,6 +277,7 @@ vi.mock('vscode', () => ({
    commands: {
      executeCommand: vi.fn(),
    },
@@ -521,7 +521,7 @@ index 518c4a243e..c3e18d065d 100644
  
  vi.mock('../../services/settingsWriter.js', async (importOriginal) => ({
 diff --git a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
-index a2914b21d3..e4a512ff4c 100644
+index 45c4db9242..35a9d2da6f 100644
 --- a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
 +++ b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
 @@ -47,6 +47,7 @@ import {
@@ -531,8 +531,8 @@ index a2914b21d3..e4a512ff4c 100644
 +import { watchMariaDbDiagram } from '../../utils/mariadbContext.js';
  import { probePreAuthHostGateRejection } from './preAuthHostGateProbe.js';
  import {
-   DaemonFetchBridge,
-@@ -2322,6 +2323,16 @@ export class WebViewProvider {
+   DAEMON_PROXY_BASE_URL,
+@@ -2341,6 +2342,16 @@ export class WebViewProvider {
              },
            });
          }

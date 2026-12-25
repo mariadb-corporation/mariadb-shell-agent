@@ -156,14 +156,14 @@ export function apply() {
   );
   patch(
     'web shell provider catalog',
-    'packages/cli/src/serve/server/auth-provider-helpers.ts',
+    'packages/serve/src/server/auth-provider-helpers.ts',
     'const providers = ALL_PROVIDERS.map(buildAuthProviderDescriptor);',
     `const providers = ${offered}.map(buildAuthProviderDescriptor);`,
     isOffered,
   );
   patch(
     'web shell provider groups',
-    'packages/cli/src/serve/server/auth-provider-helpers.ts',
+    'packages/serve/src/server/auth-provider-helpers.ts',
     /\n {6}\{\n {8}id: '(?:qwencloud|alibaba)',[\s\S]*?\n {6}\},/g,
     '',
     (t) => !/id: '(?:qwencloud|alibaba)',/.test(t),
@@ -206,7 +206,7 @@ export function apply() {
   // ... nor in the daemon's clients (Web Shell, the extension): they offer it only when enabled.
   patch(
     'subscription disabled',
-    'packages/cli/src/serve/routes/subscription-auth.ts',
+    'packages/serve/src/routes/subscription-auth.ts',
     /(app\.get\('\/auth\/subscription', \(req, res\) => \{\n {4}res\.json\(\{\n {6}enabled: )!disposed,/,
     '$1false,',
     (t) => t.includes('      enabled: false,'),

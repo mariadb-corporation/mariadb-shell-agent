@@ -49,6 +49,8 @@ export const SHIPPED_DIRS = [
   'packages/cua-driver/typescript',
   'packages/serve',
   'packages/settings',
+  'packages/acp-protocol',
+  'packages/sdk-protocol',
   'integrations',
   'scripts',
 ];
