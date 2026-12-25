@@ -65,7 +65,10 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   notice in their source.
 - **GitHub (`github.mjs`)**: upstream's `.github/workflows/`, `dependabot.yml` and `CODEOWNERS` are removed
   (QwenLM's runners, secrets, reviewers); `mariadb/github/**` is installed into `.github/`. Upstream's
-  `.github/scripts` and `.github/actions` stay (upstream tests read some). Workflows: `ci.yml` (PRs:
+  `.github/scripts` and `.github/actions` stay (upstream tests read some). Upstream's pre-push
+  file-size hook (`.husky/pre-push`, `scripts/pre-push.mjs` and its test, added upstream 2026-12-14)
+  is removed: it measures against the merge base, the upstream commit on a sync branch, so it blocked
+  the 8f9fbec530 sync push over our patches and longer names. Workflows: `ci.yml` (PRs:
   `sync-upstream.sh --check`, ancestry check, leak scan, `verify.mjs` per package/shard; pushes to main:
   everything but the tests) and `build.yml` (universal `.vsix` as artifact; tag `v<mariadb/VERSION>` →
   GitHub Release). `[bypass-ci]` in a PR title or newest commit message skips their jobs via the
