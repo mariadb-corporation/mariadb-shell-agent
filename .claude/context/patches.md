@@ -26,7 +26,7 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   - `0001` context-file markers in the system prompt use `~/…` for home files (were cwd-relative).
   - `0002` one system prompt opening ("a CLI agent") for headless/interactive/ACP; the mode is named in
     the closing "Interaction mode reminder". Modes share ~99% of the prompt; a test pins it.
-  - `0003` (daemon bridge for browser-based hosts) retired 2026-12-25 with the 8f9fbec530 sync:
+  - `0003` (daemon bridge for browser-based hosts) retired:
     upstream's `WebviewDaemonProxy` does the same. `resolveWebviewDaemonConnection` picks
     `host-proxy` for `uiKind === Web` (Theia, code-server, VS Code for the Web) and for a remote
     window whose `asExternalUri` is not a loopback URL; the webview then fetches the sentinel
