@@ -8,10 +8,10 @@ tools follow in reveal order, which is still independent of registration
 order, so a reveal only appends.
 
 diff --git a/packages/core/src/tools/tool-registry.test.ts b/packages/core/src/tools/tool-registry.test.ts
-index 60fcc4ef75..4e8f1b92bd 100644
+index d84e683b19..5f0754c733 100644
 --- a/packages/core/src/tools/tool-registry.test.ts
 +++ b/packages/core/src/tools/tool-registry.test.ts
-@@ -997,15 +997,34 @@ describe('ToolRegistry', () => {
+@@ -1044,15 +1044,34 @@ describe('ToolRegistry', () => {
  
        toolRegistry.revealDeferredTool('hidden-a');
  
@@ -47,7 +47,7 @@ index 60fcc4ef75..4e8f1b92bd 100644
      it('sorts MCP declarations deterministically regardless of registration order', () => {
        const github = () =>
          mcp('github', 'search_issues', 'Search GitHub issues');
-@@ -1022,9 +1041,11 @@ describe('ToolRegistry', () => {
+@@ -1069,9 +1088,11 @@ describe('ToolRegistry', () => {
  
        const namesA = declared(registryA);
  
@@ -61,19 +61,19 @@ index 60fcc4ef75..4e8f1b92bd 100644
        expect(declared(registryB)).toEqual(namesA);
      });
 diff --git a/packages/core/src/tools/tool-registry.ts b/packages/core/src/tools/tool-registry.ts
-index 1b0f8d9496..5a5185efa1 100644
+index 214a5c6f8e..d2dbde699b 100644
 --- a/packages/core/src/tools/tool-registry.ts
 +++ b/packages/core/src/tools/tool-registry.ts
-@@ -1045,7 +1045,7 @@ export class ToolRegistry {
+@@ -1114,7 +1114,7 @@ export class ToolRegistry {
        return this.getCodeModeFunctionDeclarations();
      }
      const includeDeferred = options?.includeDeferred === true;
 -    return Array.from(this.tools.values())
 +    const declared = Array.from(this.tools.values())
        .filter((tool) => this.isToolAvailable(tool.name))
-       .filter((tool) => this.isToolDeclared(tool.name))
+       .filter((tool) => this.canAdvertiseTool(tool.name))
        .filter((tool) => this.isMemoryRecallToolDeclared(tool.name))
-@@ -1055,9 +1055,27 @@ export class ToolRegistry {
+@@ -1124,9 +1124,27 @@ export class ToolRegistry {
            !this.isEffectivelyDeferred(tool) ||
            tool.alwaysLoad ||
            !this.isDeferredAndHidden(tool.name),
