@@ -148,7 +148,7 @@ describe('GitDialog PR worktree cwd isolation', () => {
               sessionId="sess-live"
               initialView="prs"
               initialPrNumber={21553}
-              initialPrUrl="https://github.invalid/QwenLM/qwen-code/pull/21553"
+              initialPrUrl="https://github.com/QwenLM/qwen-code/pull/21553"
               onClose={vi.fn()}
             />
           </PrLinkOpenerContext.Provider>
@@ -182,7 +182,7 @@ describe('GitDialog PR worktree cwd isolation', () => {
     expect(openPrLink).toHaveBeenCalledWith(
       expect.objectContaining({
         prNumber: 21553,
-        prUrl: 'https://github.invalid/QwenLM/qwen-code/pull/21553',
+        prUrl: 'https://github.com/QwenLM/qwen-code/pull/21553',
         workspaceCwd: '/repo',
       }),
     );

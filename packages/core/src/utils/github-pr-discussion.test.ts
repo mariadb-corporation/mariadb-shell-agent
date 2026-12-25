@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -27,7 +26,7 @@ import {
   validateGitHubPullRequestCommentBody,
 } from './github-pr-discussion.js';
 
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/42';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/42';
 const HEAD_SHA = 'a'.repeat(40);
 type ExecCb = (error: Error | null, stdout: string, stderr: string) => void;
 
@@ -248,7 +247,7 @@ describe('github-pr-discussion', () => {
               'Non-empty review comment',
               {
                 authorAssociation: 'CONTRIBUTOR',
-                url: 'https://u:p@github.invalid/QwenLM/qwen-code/pull/42#r104',
+                url: 'https://u:p@github.com/QwenLM/qwen-code/pull/42#r104',
                 commit: { oid: HEAD_SHA },
               },
             ),

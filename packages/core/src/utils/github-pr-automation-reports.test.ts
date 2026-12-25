@@ -1066,7 +1066,7 @@ describe('loadPrAutomationReportRulesFromWorkspace', () => {
             author: 'qwen-code-review-bot[bot]',
             createdAt: '2026-12-17T10:00:00Z',
             updatedAt: '2026-12-17T10:05:00Z',
-            url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-42',
+            url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-42',
             body: [
               '<!-- qwen-triage:verify -->',
               '<!-- qwen-triage:verify-run=7 -->',

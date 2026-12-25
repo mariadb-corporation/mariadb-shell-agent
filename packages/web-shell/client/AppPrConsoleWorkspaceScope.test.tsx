@@ -28,7 +28,7 @@ function pr(
   return {
     number: 21553,
     title: 'PR one',
-    url: 'https://github.invalid/QwenLM/qwen-code/pull/21553',
+    url: 'https://github.com/QwenLM/qwen-code/pull/21553',
     author: 'wenshao',
     headRefName: 'feat/one',
     state: 'open',
@@ -89,7 +89,7 @@ function installPrMocks(
         throw new Error(`Unexpected workspaceJsonRequest: ${path}`);
       }
       const number = Number(match[1]);
-      const url = `https://github.invalid/QwenLM/qwen-code/pull/${number}`;
+      const url = `https://github.com/QwenLM/qwen-code/pull/${number}`;
       const cwd =
         Object.keys(prsByCwd).find((candidate) =>
           (prsByCwd[candidate] ?? []).some((entry) => entry.number === number),
@@ -132,7 +132,7 @@ describe('App PR console workspace session scope', () => {
         pr({
           number: 21554,
           title: 'PR two',
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/21554',
+          url: 'https://github.com/QwenLM/qwen-code/pull/21554',
           headRefName: 'feat/two',
         }),
       ],
@@ -147,7 +147,7 @@ describe('App PR console workspace session scope', () => {
       expect(
         testState.openPrConsole!({
           number: 21553,
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/21553',
+          url: 'https://github.com/QwenLM/qwen-code/pull/21553',
           workspaceCwd: '/workspace-b',
         }),
       ).toBe(true);
@@ -225,7 +225,7 @@ describe('App PR console workspace session scope', () => {
       '/workspace-a': [
         pr({
           number: 300,
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/300',
+          url: 'https://github.com/QwenLM/qwen-code/pull/300',
           headRefName: 'feat/a',
         }),
       ],
@@ -239,7 +239,7 @@ describe('App PR console workspace session scope', () => {
       expect(
         testState.openPrConsole!({
           number: 300,
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/300',
+          url: 'https://github.com/QwenLM/qwen-code/pull/300',
           workspaceCwd: '/workspace-a',
         }),
       ).toBe(true);
@@ -290,7 +290,7 @@ describe('App PR console workspace session scope', () => {
     ).toHaveBeenCalledWith('session-a', {
       pr: {
         number: 300,
-        url: 'https://github.invalid/QwenLM/qwen-code/pull/300',
+        url: 'https://github.com/QwenLM/qwen-code/pull/300',
         state: 'open',
       },
     });
@@ -306,7 +306,7 @@ describe('App PR console workspace session scope', () => {
       '/workspace-a': [
         pr({
           number: 300,
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/300',
+          url: 'https://github.com/QwenLM/qwen-code/pull/300',
           headRefName: 'feat/a',
         }),
       ],
@@ -323,7 +323,7 @@ describe('App PR console workspace session scope', () => {
       expect(
         testState.openPrConsole!({
           number: 300,
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/300',
+          url: 'https://github.com/QwenLM/qwen-code/pull/300',
           workspaceCwd: '/workspace-a',
         }),
       ).toBe(true);
@@ -382,7 +382,7 @@ describe('App PR console workspace session scope', () => {
       '/workspace-b': [
         pr({
           number: 400,
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/400',
+          url: 'https://github.com/QwenLM/qwen-code/pull/400',
           headRefName: 'feat/b',
         }),
       ],
@@ -404,7 +404,7 @@ describe('App PR console workspace session scope', () => {
       expect(
         testState.openPrConsole!({
           number: 400,
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/400',
+          url: 'https://github.com/QwenLM/qwen-code/pull/400',
           workspaceCwd: '/workspace-b',
         }),
       ).toBe(true);

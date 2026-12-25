@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -33,7 +32,7 @@ function makePr(
 ): DaemonSessionPrInfo {
   return {
     number: 42,
-    url: 'https://github.invalid/QwenLM/qwen-code/pull/42',
+    url: 'https://github.com/QwenLM/qwen-code/pull/42',
     state: 'open',
     ...overrides,
     activity: {
@@ -61,14 +60,14 @@ function makeWorkspace(
 describe('resolvePrBarRerunTarget', () => {
   it('always emits a host-qualified repoSlug for github.com, www.github.com, and GHES hosts', () => {
     const githubPr = makePr(
-      { url: 'https://github.invalid/QwenLM/qwen-code/pull/42' },
+      { url: 'https://github.com/QwenLM/qwen-code/pull/42' },
       { checks: 'failing' },
     );
     expect(
       resolvePrBarRerunTarget(githubPr, derivePrAttention(undefined, githubPr)),
     ).toEqual({
       number: 42,
-      repoSlug: 'github.invalid/QwenLM/qwen-code',
+      repoSlug: 'github.com/QwenLM/qwen-code',
       expectedHeadSha: headSha.toLowerCase(),
     });
     const wwwGithubPr = makePr(
@@ -82,7 +81,7 @@ describe('resolvePrBarRerunTarget', () => {
       ),
     ).toEqual({
       number: 42,
-      repoSlug: 'github.invalid/QwenLM/qwen-code',
+      repoSlug: 'github.com/QwenLM/qwen-code',
       expectedHeadSha: headSha.toLowerCase(),
     });
     const ghesPr = makePr(
@@ -119,7 +118,7 @@ describe('resolvePrBarRerunTarget', () => {
       makePr({}, { checks: 'passing' }),
       makePr({}, { checks: 'failing', headSha: 'abcdef123456' }),
       makePr(
-        { number: 99, url: 'https://github.invalid/QwenLM/qwen-code/pull/42' },
+        { number: 99, url: 'https://github.com/QwenLM/qwen-code/pull/42' },
         { checks: 'failing' },
       ),
       makePr(

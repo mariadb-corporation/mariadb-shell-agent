@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -155,7 +154,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
           prs: [
             {
               number: 19877,
-              url: 'https://github.invalid/QwenLM/qwen-code/pull/19877',
+              url: 'https://github.com/QwenLM/qwen-code/pull/19877',
               state: 'open',
             },
           ],
@@ -169,7 +168,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
         viewPullRequest: async () => ({
           kind: 'ok',
           view: {
-            url: 'https://github.invalid/QwenLM/qwen-code/pull/19877',
+            url: 'https://github.com/QwenLM/qwen-code/pull/19877',
             title: 'Test PR',
             state: 'open',
             headSha: 'a'.repeat(40),
@@ -301,7 +300,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
           prs: [
             {
               number: 19877,
-              url: 'https://github.invalid/QwenLM/qwen-code/pull/19877',
+              url: 'https://github.com/QwenLM/qwen-code/pull/19877',
               state: 'open',
             },
           ],
@@ -315,7 +314,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
         viewPullRequest: async () => ({
           kind: 'ok',
           view: {
-            url: 'https://github.invalid/QwenLM/qwen-code/pull/19877',
+            url: 'https://github.com/QwenLM/qwen-code/pull/19877',
             title: 'Test PR',
             state: 'open',
             headSha: 'a'.repeat(40),
@@ -354,7 +353,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
     );
     tempDirs.push(watchDir);
 
-    const url = 'https://github.invalid/QwenLM/qwen-code/pull/19877';
+    const url = 'https://github.com/QwenLM/qwen-code/pull/19877';
     const baseBindings = [
       {
         sessionId: 'session-1',
@@ -511,7 +510,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
     );
     tempDirs.push(watchDir);
 
-    const url = 'https://github.invalid/QwenLM/qwen-code/pull/19877';
+    const url = 'https://github.com/QwenLM/qwen-code/pull/19877';
     const baseBindings = [
       {
         sessionId: 'session-1',
@@ -615,7 +614,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
     );
     tempDirs.push(watchDir);
 
-    const url = 'https://github.invalid/QwenLM/qwen-code/pull/19877';
+    const url = 'https://github.com/QwenLM/qwen-code/pull/19877';
     const baseBindings = [
       {
         sessionId: 'session-1',
@@ -720,7 +719,7 @@ describe('pr-watch-observation approvedBy persistence', () => {
     );
     tempDirs.push(watchDir);
 
-    const url = 'https://github.invalid/QwenLM/qwen-code/pull/19877';
+    const url = 'https://github.com/QwenLM/qwen-code/pull/19877';
     const baseBindings = [
       {
         sessionId: 'session-1',

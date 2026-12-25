@@ -2,7 +2,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -31,33 +30,29 @@ afterEach(cleanup);
 describe('pr-link', () => {
   it('parses canonical, normalized, /files, /commits, GHES, and fragment PR URLs', () => {
     expect(
-      parseGitHubPrUrl('https://github.invalid/QwenLM/qwen-code/pull/21419'),
+      parseGitHubPrUrl('https://github.com/QwenLM/qwen-code/pull/21419'),
     ).toEqual({
       host: 'github.com',
       owner: 'QwenLM',
       repo: 'qwen-code',
-      repoSlug: 'github.invalid/QwenLM/qwen-code',
+      repoSlug: 'github.com/QwenLM/qwen-code',
       number: 21419,
       section: 'summary',
-      url: 'https://github.invalid/QwenLM/qwen-code/pull/21419',
-      href: 'https://github.invalid/QwenLM/qwen-code/pull/21419',
+      url: 'https://github.com/QwenLM/qwen-code/pull/21419',
+      href: 'https://github.com/QwenLM/qwen-code/pull/21419',
     });
     expect(
-      parseGitHubPrUrl(
-        '  http://GitHub.invalid/QwenLM/qwen-code/pull/42/?w=1  ',
-      ),
+      parseGitHubPrUrl('  http://GitHub.COM/QwenLM/qwen-code/pull/42/?w=1  '),
     ).toMatchObject({ host: 'github.com', number: 42, section: 'summary' });
     expect(
-      parseGitHubPrUrl(
-        'https://github.invalid/QwenLM/qwen-code/pull/21419/files/',
-      ),
+      parseGitHubPrUrl('https://github.com/QwenLM/qwen-code/pull/21419/files/'),
     ).toMatchObject({
       section: 'changes',
-      url: 'https://github.invalid/QwenLM/qwen-code/pull/21419',
+      url: 'https://github.com/QwenLM/qwen-code/pull/21419',
     });
     expect(
       parseGitHubPrUrl(
-        'https://github.invalid/QwenLM/qwen-code/pull/21419/commits',
+        'https://github.com/QwenLM/qwen-code/pull/21419/commits',
       ),
     ).toMatchObject({ section: 'summary' });
     expect(
@@ -80,9 +75,8 @@ describe('pr-link', () => {
       ['r42', 'discussion_r42'],
     ] as const) {
       expect(
-        parseGitHubPrUrl(
-          `https://github.invalid/QwenLM/qwen-code/pull/21419#${f}`,
-        )?.fragment,
+        parseGitHubPrUrl(`https://github.com/QwenLM/qwen-code/pull/21419#${f}`)
+          ?.fragment,
       ).toBe(expected);
     }
     for (const f of [
@@ -93,7 +87,7 @@ describe('pr-link', () => {
       '<script>',
     ]) {
       const p = parseGitHubPrUrl(
-        `https://github.invalid/QwenLM/qwen-code/pull/21419#${f}`,
+        `https://github.com/QwenLM/qwen-code/pull/21419#${f}`,
       );
       expect(p).not.toBeNull();
       expect('fragment' in (p ?? {})).toBe(false);
@@ -101,7 +95,7 @@ describe('pr-link', () => {
   });
 
   it('rejects unsupported subpages, invalid numbers, traversal, credentials, and unsafe schemes', () => {
-    const base = 'https://github.invalid/QwenLM/qwen-code';
+    const base = 'https://github.com/QwenLM/qwen-code';
     for (const bad of [
       ...[
         '/pull/21419/checks',
@@ -123,8 +117,8 @@ describe('pr-link', () => {
       'https://github.com/./repo/pull/1',
       'https://github.com/owner/../pull/1',
       'https://github.com/owner/%2e%2e/pull/1',
-      'https://user:pass@github.invalid/QwenLM/qwen-code/pull/21419',
-      'https://user@github.invalid/QwenLM/qwen-code/pull/21419',
+      'https://user:pass@github.com/QwenLM/qwen-code/pull/21419',
+      'https://user@github.com/QwenLM/qwen-code/pull/21419',
       'javascript:alert(1)',
       'data:text/html,https://github.com/o/r/pull/1',
       'file:///owner/repo/pull/1',
@@ -142,7 +136,7 @@ describe('pr-link', () => {
     window.addEventListener(OPEN_PR_PANEL_EVENT, onEvent, { once: true });
     const req: OpenPrPanelRequest = {
       prNumber: 21419,
-      prUrl: 'https://github.invalid/QwenLM/qwen-code/pull/21419',
+      prUrl: 'https://github.com/QwenLM/qwen-code/pull/21419',
       repo: 'QwenLM/qwen-code',
       section: 'changes',
       fragment: 'discussion_r99',

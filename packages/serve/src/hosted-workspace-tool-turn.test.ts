@@ -2199,7 +2199,7 @@ it.each(['default', 'auto-edit'] as const)(
       ...calls[0],
       name: 'web_fetch',
       args: {
-        url: 'https://github.invalid/QwenLM/qwen-code/blob/main/README.md',
+        url: 'https://github.com/QwenLM/qwen-code/blob/main/README.md',
         prompt: 'Summarize',
       },
     };
@@ -2218,14 +2218,14 @@ it.each(['default', 'auto-edit'] as const)(
       ).toString(),
     );
     expect(JSON.parse(input.payloadJson).input.url).toBe(
-      'https://raw.githubusercontent.invalid/QwenLM/qwen-code/main/README.md',
+      'https://raw.githubusercontent.com/QwenLM/qwen-code/main/README.md',
     );
     expect(broker.prepare).not.toHaveBeenCalled();
     await resolveHostedAction(session, waiters, requestId, answer('allow'));
     const result = await running;
     expect(broker.execute).toHaveBeenCalledTimes(1);
     expect(JSON.parse(broker.execute.mock.calls[0][1]).input).toMatchObject({
-      url: 'https://raw.githubusercontent.invalid/QwenLM/qwen-code/main/README.md',
+      url: 'https://raw.githubusercontent.com/QwenLM/qwen-code/main/README.md',
       prompt: 'Summarize',
     });
     expect(result[0].functionResponse?.response?.['executionStatus']).toBe(
@@ -6502,7 +6502,7 @@ it('evaluates the actual rewritten WebFetch destination before Full Access dispa
     ...calls[0],
     name: 'web_fetch',
     args: {
-      url: 'https://github.invalid/QwenLM/qwen-code/blob/main/README.md',
+      url: 'https://github.com/QwenLM/qwen-code/blob/main/README.md',
       prompt: 'Read',
     },
   };

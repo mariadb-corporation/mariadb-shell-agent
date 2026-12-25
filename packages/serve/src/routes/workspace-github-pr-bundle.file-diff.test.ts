@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -70,7 +69,7 @@ import {
 } from '../workspace-registry.js';
 import { registerWorkspaceGitHubPrRoutesBundle } from './workspace-github-pr-bundle.js';
 
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/42';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/42';
 const HEAD_A = 'a'.repeat(40);
 
 function makeRuntime(root: string): WorkspaceRuntime {
@@ -122,7 +121,7 @@ beforeEach(() => {
           deletions: 0,
           changes: 1,
           patch: '@@ -1 +1 @@\n+x',
-          blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_A}/src%2Fapp.ts`,
+          blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_A}/src%2Fapp.ts`,
         },
       ],
     },
@@ -134,7 +133,7 @@ beforeEach(() => {
   });
   vi.mocked(createGitHubPullRequest).mockResolvedValue({
     kind: 'ok',
-    url: 'https://github.invalid/QwenLM/qwen-code/pull/99',
+    url: 'https://github.com/QwenLM/qwen-code/pull/99',
     number: 99,
   });
 });

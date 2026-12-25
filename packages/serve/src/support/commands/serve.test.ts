@@ -1792,7 +1792,7 @@ describe('serve rate limit env parsing', () => {
     const handler = serveCommand.handler;
     if (!handler) throw new Error('serve handler missing');
     const argv = buildParser().parseSync(
-      '--managed --port 0 --managed-db-url jdbc:mysql://127.0.0.1:3306/app --managed-db-username mariadb-shell-agent --managed-db-password top-secret-db-pass',
+      '--managed --port 0 --managed-db-url jdbc:mysql://127.0.0.1:3306/app --managed-db-username qwen --managed-db-password top-secret-db-pass',
     );
     await expect(
       handler(argv as Parameters<typeof handler>[0]),

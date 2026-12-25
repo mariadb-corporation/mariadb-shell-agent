@@ -59,6 +59,9 @@ describe('Session', () => {
     beforeEach(routeClientMemoryToMocks);
 
     it('recalls before the initial send and schedules background work after a successful turn', async () => {
+      // Start extraction and dream as soon as the turn ends, without waiting
+      // for the session to go idle.
+      vi.stubEnv('QWEN_CODE_MEMORY_EXTRACT_IDLE_MS', '0');
       const clientCapture = vi.spyOn(
         sharedLlmClient(),
         'captureCacheSafeParams',

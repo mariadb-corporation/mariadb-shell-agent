@@ -2,7 +2,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -22,7 +21,7 @@ function makeRoundBeginJson(overrides: Record<string, unknown> = {}): string {
     pr: 20820,
     repo: 'QwenLM/qwen-code',
     host: 'github.com',
-    url: 'https://github.invalid/QwenLM/qwen-code/pull/20820',
+    url: 'https://github.com/QwenLM/qwen-code/pull/20820',
     headSha: '685bd95ca4fba79ba0383442a2a76d83c85ed130',
     roundId: 'r-1',
     eventCount: 1,
@@ -76,7 +75,7 @@ function makeWatchMessages(
           args: { command: 'round-begin', pr, task: 't1' },
           rawOutput: makeRoundBeginJson({
             pr,
-            url: `https://github.invalid/QwenLM/qwen-code/pull/${pr}`,
+            url: `https://github.com/QwenLM/qwen-code/pull/${pr}`,
             ...options.payloadOverrides,
           }),
         },

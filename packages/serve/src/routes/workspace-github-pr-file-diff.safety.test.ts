@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -29,7 +28,7 @@ import {
   type WorkspaceGitHubPrFileDiffRouteDeps,
 } from './workspace-github-pr-file-diff.js';
 
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/42';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/42';
 const HEAD_A = 'a'.repeat(40);
 const HEAD_B = 'b'.repeat(40);
 
@@ -87,7 +86,7 @@ const sampleFile = (
   changes: 3,
   patch:
     '@@ -1,2 +1,3 @@\n const a = 1;\n-const b = 2;\n+const b = 3;\n+const c = 4;',
-  blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_A}/src%2Fapp.ts`,
+  blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_A}/src%2Fapp.ts`,
   ...o,
 });
 
@@ -367,7 +366,7 @@ describe('workspace GitHub PR file diff cache and host veto safety', () => {
           return okPage(
             [
               sampleFile({
-                blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_B}/src%2Fapp.ts`,
+                blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_B}/src%2Fapp.ts`,
                 patch: '@@ -1 +1 @@\n+stale',
               }),
             ],
@@ -391,7 +390,7 @@ describe('workspace GitHub PR file diff cache and host veto safety', () => {
           okPage(
             [
               sampleFile({
-                blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_B}/src%2Fapp.ts`,
+                blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_B}/src%2Fapp.ts`,
                 patch: '@@ -1 +1 @@\n+fresh',
               }),
             ],
@@ -461,7 +460,7 @@ describe('workspace GitHub PR file diff cache and host veto safety', () => {
                 deletions: 1,
                 changes: 1,
                 patch: '@@ -1 +0,0 @@\n-x',
-                blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_A}/src%2Fdeleted.ts`,
+                blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_A}/src%2Fdeleted.ts`,
               }),
             ],
             { observedBlobHeadSha: null },
@@ -484,7 +483,7 @@ describe('workspace GitHub PR file diff cache and host veto safety', () => {
           okPage(
             [
               sampleFile({
-                blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_B}/src%2Fapp.ts`,
+                blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_B}/src%2Fapp.ts`,
                 patch: '@@ -1 +1 @@\n+fresh-deleted',
               }),
             ],

@@ -217,7 +217,7 @@ describe('mariadb-shell-agent hooks doctor', () => {
       return;
     }
     fs.writeFileSync(
-      path.join(bin, 'qwen'),
+      path.join(bin, 'mariadb-shell-agent'),
       '#!/bin/sh\nprintf "%s\\n" "$@" > "$CAPTURE_FILE"\n',
       { mode: 0o755 },
     );
@@ -258,7 +258,7 @@ describe('mariadb-shell-agent hooks doctor', () => {
       const bin = path.join(fixture.root, 'bin');
       fs.mkdirSync(bin);
       fs.writeFileSync(
-        path.join(bin, 'qwen'),
+        path.join(bin, 'mariadb-shell-agent'),
         '#!/bin/sh\nprintf "%s\\n" "$@" > "$CAPTURE_FILE"\n',
         { mode: 0o755 },
       );
@@ -311,7 +311,7 @@ describe('mariadb-shell-agent hooks doctor', () => {
       const bin = path.join(fixture.root, 'bin');
       fs.mkdirSync(bin);
       fs.writeFileSync(
-        path.join(bin, 'qwen'),
+        path.join(bin, 'mariadb-shell-agent'),
         '#!/bin/sh\nprintf "%s\\n" "$@" > "$CAPTURE_FILE"\n',
         { mode: 0o755 },
       );

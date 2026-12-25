@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -43,7 +42,7 @@ vi.mock(
 // the developer's machine, should a runtime-dir override ever defeat the
 // temp-dir isolation below.
 const SESSION_ID = '00000000-0000-4000-8000-000000000462';
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/19877';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/19877';
 const PR_NUMBER = 19877;
 const WATCH_IDENTITY: PrWatchIdentity = {
   host: 'github.com',

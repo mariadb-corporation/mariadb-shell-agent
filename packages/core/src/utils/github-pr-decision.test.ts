@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -22,7 +21,7 @@ import {
   type GitHubPullRequestDecision,
 } from './github-pr-decision.js';
 
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/42';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/42';
 const HEAD_SHA = 'a'.repeat(40);
 
 type ExecCallback = (
@@ -69,8 +68,7 @@ function checkRun(overrides: Record<string, unknown> = {}) {
     name: 'test',
     status: 'COMPLETED',
     conclusion: 'SUCCESS',
-    detailsUrl:
-      'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/456',
+    detailsUrl: 'https://github.com/QwenLM/qwen-code/actions/runs/123/job/456',
     checkSuite: { workflowRun: { workflow: { name: 'CI' } } },
     startedAt: '2026-12-17T08:00:00Z',
     completedAt: '2026-12-17T08:05:00Z',
@@ -251,7 +249,7 @@ describe('github-pr-decision', () => {
               conclusion: 'SUCCESS',
               workflowName: 'CI',
               detailsUrl:
-                'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/456',
+                'https://github.com/QwenLM/qwen-code/actions/runs/123/job/456',
               runId: '123',
               jobId: '456',
               isRerunnableActionsRun: true,
@@ -551,7 +549,7 @@ describe('github-pr-decision', () => {
                             startedAt: '2026-12-17T08:00:00Z',
                             completedAt: '2026-12-17T08:01:00Z',
                             detailsUrl:
-                              'https://github.invalid/QwenLM/qwen-code/actions/runs/1/job/100',
+                              'https://github.com/QwenLM/qwen-code/actions/runs/1/job/100',
                           }),
                           checkRun({
                             status: 'IN_PROGRESS',
@@ -559,7 +557,7 @@ describe('github-pr-decision', () => {
                             startedAt: null,
                             completedAt: null,
                             detailsUrl:
-                              'https://github.invalid/QwenLM/qwen-code/actions/runs/2/job/200',
+                              'https://github.com/QwenLM/qwen-code/actions/runs/2/job/200',
                           }),
                         ],
                       },
@@ -719,7 +717,7 @@ describe('github-pr-decision', () => {
                           checkRun({
                             name: 'same-repo',
                             detailsUrl:
-                              'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/456',
+                              'https://github.com/QwenLM/qwen-code/actions/runs/123/job/456',
                           }),
                           checkRun({
                             name: 'other-repo',
@@ -735,7 +733,7 @@ describe('github-pr-decision', () => {
                             name: 'no-workflow',
                             checkSuite: null,
                             detailsUrl:
-                              'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/456',
+                              'https://github.com/QwenLM/qwen-code/actions/runs/123/job/456',
                           }),
                           checkRun({
                             name: 'hostile-url',
@@ -745,21 +743,21 @@ describe('github-pr-decision', () => {
                           checkRun({
                             name: 'zero-job',
                             detailsUrl:
-                              'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/0',
+                              'https://github.com/QwenLM/qwen-code/actions/runs/123/job/0',
                           }),
                           checkRun({
                             name: 'max-job',
                             detailsUrl:
-                              'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/9007199254740991',
+                              'https://github.com/QwenLM/qwen-code/actions/runs/123/job/9007199254740991',
                           }),
                           checkRun({
                             name: 'oversized-job',
-                            detailsUrl: `https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/${'9'.repeat(64)}`,
+                            detailsUrl: `https://github.com/QwenLM/qwen-code/actions/runs/123/job/${'9'.repeat(64)}`,
                           }),
                           statusContext({
                             context: 'status-job',
                             targetUrl:
-                              'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/456',
+                              'https://github.com/QwenLM/qwen-code/actions/runs/123/job/456',
                           }),
                         ],
                       },
@@ -800,7 +798,7 @@ describe('github-pr-decision', () => {
       }
       expect(byName.get('hostile-url')?.detailsUrl).toBeUndefined();
       expect(byName.get('status-job')?.detailsUrl).toBe(
-        'https://github.invalid/QwenLM/qwen-code/actions/runs/123/job/456',
+        'https://github.com/QwenLM/qwen-code/actions/runs/123/job/456',
       );
     });
 
@@ -1236,7 +1234,7 @@ describe('github-pr-decision', () => {
                   createdAt: '2026-12-17T10:00:00Z',
                   updatedAt: '2026-12-17T10:05:00Z',
                   body: reportBody,
-                  url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-1',
+                  url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-1',
                 },
               ],
             },
@@ -1253,7 +1251,7 @@ describe('github-pr-decision', () => {
         updatedAt: '2026-12-17T10:05:00Z',
         commentId: 'IC_verify',
         isStale: false,
-        url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-1',
+        url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-1',
         body: [
           '**Sandboxed verification: ✅ passed — merge-ready (agent verdict)**',
           '',
@@ -1454,7 +1452,7 @@ describe('github-pr-decision', () => {
           `<!-- qwen-triage:verify-head=${HEAD_SHA} -->`,
           '<!-- qwen-triage:verify-verdict=passed:merge_ready -->',
         ].join('\n'),
-        url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-old',
+        url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-old',
       };
       const filler = Array.from({ length: 25 }, (_, index) => ({
         id: `IC_filler_${index}`,
@@ -1503,7 +1501,7 @@ describe('github-pr-decision', () => {
                     '',
                     'Updated report body',
                   ].join('\n'),
-                  url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-edited',
+                  url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-edited',
                 },
                 {
                   id: 'IC_created_later_older_edit',
@@ -1515,7 +1513,7 @@ describe('github-pr-decision', () => {
                     `<!-- qwen-triage:verify-head=${HEAD_SHA} -->`,
                     '<!-- qwen-triage:verify-verdict=failed:findings -->',
                   ].join('\n'),
-                  url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-older',
+                  url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-older',
                 },
               ],
             },
@@ -1652,7 +1650,7 @@ describe('github-pr-decision', () => {
           '',
           'Early page report body',
         ].join('\n'),
-        url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-early',
+        url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-early',
       };
       mockExecOnce({
         stdout: decisionPayload({
@@ -1991,7 +1989,7 @@ describe('github-pr-decision', () => {
         '--json',
         'url',
         '--repo',
-        'github.invalid/QwenLM/qwen-code',
+        'github.com/QwenLM/qwen-code',
       ]);
       expect(calls[1]![1]).toContain('owner=QwenLM');
       expect(calls[1]![1]).toContain('repo=qwen-code');

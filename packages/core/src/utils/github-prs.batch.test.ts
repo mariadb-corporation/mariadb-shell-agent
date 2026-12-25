@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -252,9 +251,9 @@ describe('fetchGitHubPullRequestViewsBatch', () => {
   it('batches 20 same-repo PRs into 1 gh api graphql spawn, strips GH_REPO, and never queries rollup.state', async () => {
     const urls = batchPrUrls(
       GITHUB_PR_VIEW_BATCH_SIZE,
-      'https://github.invalid/QwenLM/qwen-code/pull/',
+      'https://github.com/QwenLM/qwen-code/pull/',
     );
-    mockGraphqlAllOk('https://github.invalid/QwenLM/qwen-code/pull/');
+    mockGraphqlAllOk('https://github.com/QwenLM/qwen-code/pull/');
 
     const results = await fetchGitHubPullRequestViewsBatch(urls, tmpDir, {
       ...baseEnv,

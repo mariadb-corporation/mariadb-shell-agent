@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -220,7 +219,7 @@ describe('github-pr-merge', () => {
     });
 
     const result = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       {
         method: 'squash',
@@ -249,14 +248,14 @@ describe('github-pr-merge', () => {
 
   it('rejects bad or abbreviated expectedHeadSha and rebase commit overrides without spawning gh', async () => {
     const badSha = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'not-a-sha' },
     );
     expect(badSha).toMatchObject({ kind: 'error', reason: 'invalid_input' });
 
     const shortShaMerge = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'abcdef1' },
     );
@@ -266,7 +265,7 @@ describe('github-pr-merge', () => {
     });
 
     const shortShaAuto = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'abcdef1' },
     );
@@ -276,7 +275,7 @@ describe('github-pr-merge', () => {
     });
 
     const badRebase = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       {
         method: 'rebase',
@@ -295,7 +294,7 @@ describe('github-pr-merge', () => {
         'gh: Head branch was modified. Review and try the merge again. (HTTP 409)',
     });
     const mismatch = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -306,7 +305,7 @@ describe('github-pr-merge', () => {
       stderr: 'gh: Pull Request is not mergeable (HTTP 405)',
     });
     const unmergeable = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -336,7 +335,7 @@ describe('github-pr-merge', () => {
     });
 
     const result = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       {
         method: 'squash',
@@ -362,7 +361,7 @@ describe('github-pr-merge', () => {
   it('refuses enable auto-merge before mutation on draft, disabled repo, disallowed method, head mismatch, or already-mergeable states', async () => {
     mockExecOnce({ stdout: makeMergeInfoGraphqlPayload({ isDraft: true }) });
     const draft = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -372,7 +371,7 @@ describe('github-pr-merge', () => {
       stdout: makeMergeInfoGraphqlPayload({ autoMergeAllowed: false }),
     });
     const repoDisabled = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -383,7 +382,7 @@ describe('github-pr-merge', () => {
 
     mockExecOnce({ stdout: makeMergeInfoGraphqlPayload() });
     const disallowedMethod = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'rebase', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -399,7 +398,7 @@ describe('github-pr-merge', () => {
       }),
     });
     const headMismatch = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -412,7 +411,7 @@ describe('github-pr-merge', () => {
       stdout: makeMergeInfoGraphqlPayload({ mergeStateStatus: 'UNSTABLE' }),
     });
     const unstable = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -428,7 +427,7 @@ describe('github-pr-merge', () => {
       stdout: makeMergeInfoGraphqlPayload({ mergeStateStatus: 'CLEAN' }),
     });
     const clean = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -444,7 +443,7 @@ describe('github-pr-merge', () => {
       stdout: makeMergeInfoGraphqlPayload({ mergeStateStatus: 'HAS_HOOKS' }),
     });
     const hasHooks = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -463,7 +462,7 @@ describe('github-pr-merge', () => {
       }),
     });
     const infoRes = await fetchGitHubPullRequestMergeInfo(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
     );
     expect(infoRes.kind).toBe('ok');
@@ -494,7 +493,7 @@ describe('github-pr-merge', () => {
         }),
       });
       const enabled = await enableGitHubPullRequestAutoMerge(
-        'https://github.invalid/QwenLM/qwen-code/pull/42',
+        'https://github.com/QwenLM/qwen-code/pull/42',
         tmpDir,
         { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
       );
@@ -538,7 +537,7 @@ describe('github-pr-merge', () => {
       }),
     });
     const res = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -567,7 +566,7 @@ describe('github-pr-merge', () => {
     });
 
     const res = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -595,7 +594,7 @@ describe('github-pr-merge', () => {
     });
 
     const res200 = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -739,7 +738,7 @@ describe('github-pr-merge', () => {
       stdout: makeMergeInfoGraphqlPayload({ autoMergeRequest: null }),
     });
     const notEnabled = await disableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
     );
     expect(notEnabled).toMatchObject({
@@ -767,7 +766,7 @@ describe('github-pr-merge', () => {
     });
 
     const disabled = await disableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
     );
     expect(disabled).toEqual({ kind: 'ok', autoMergeDisabled: true });
@@ -789,7 +788,7 @@ describe('github-pr-merge', () => {
     });
 
     const cleanRes = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -815,7 +814,7 @@ describe('github-pr-merge', () => {
     });
 
     const unstableRes = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -840,7 +839,7 @@ describe('github-pr-merge', () => {
     });
 
     const stderrRes = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -864,7 +863,7 @@ describe('github-pr-merge', () => {
     });
 
     const http200Res = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -891,7 +890,7 @@ describe('github-pr-merge', () => {
     });
 
     const hasHooksRes = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -981,7 +980,7 @@ describe('github-pr-merge', () => {
       stdout: makeMergeInfoGraphqlPayload({ headRefOid: 'not-a-sha' }),
     });
     const res = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -1002,7 +1001,7 @@ describe('github-pr-merge', () => {
       }),
     });
     const missingRepo = await fetchGitHubPullRequestMergeInfo(
-      'https://github.invalid/QwenLM/missing/pull/42',
+      'https://github.com/QwenLM/missing/pull/42',
       tmpDir,
     );
     expect(missingRepo).toMatchObject({ kind: 'error', reason: 'not_found' });
@@ -1020,7 +1019,7 @@ describe('github-pr-merge', () => {
       stderr: 'gh: Could not resolve to a PullRequest with the number of 999.',
     });
     const missingPr = await fetchGitHubPullRequestMergeInfo(
-      'https://github.invalid/QwenLM/qwen-code/pull/999',
+      'https://github.com/QwenLM/qwen-code/pull/999',
       tmpDir,
     );
     expect(missingPr).toMatchObject({ kind: 'error', reason: 'not_found' });
@@ -1031,7 +1030,7 @@ describe('github-pr-merge', () => {
       error: Object.assign(new Error('Command timed out'), { killed: true }),
     });
     const timedOut = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { method: 'squash', expectedHeadSha: 'a'.repeat(40) },
     );
@@ -1041,7 +1040,7 @@ describe('github-pr-merge', () => {
     const preAborted = new AbortController();
     preAborted.abort();
     const skipped = await fetchGitHubPullRequestMergeInfo(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       { signal: preAborted.signal },
     );
@@ -1076,7 +1075,7 @@ describe('github-pr-merge', () => {
     }) as unknown as typeof execFile);
 
     const pending = mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       {
         method: 'squash',
@@ -1112,7 +1111,7 @@ describe('github-pr-merge', () => {
     });
 
     const squashOnly = await fetchGitHubPullRequestMergeInfo(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
     );
     expect(squashOnly.kind).toBe('ok');
@@ -1152,7 +1151,7 @@ describe('github-pr-merge', () => {
     });
 
     const both = await fetchGitHubPullRequestMergeInfo(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
     );
     expect(both.kind).toBe('ok');
@@ -1231,7 +1230,7 @@ describe('github-pr-merge', () => {
       }),
     });
     const merged = await mergeGitHubPullRequest(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       {
         method: 'squash',
@@ -1261,7 +1260,7 @@ describe('github-pr-merge', () => {
       }),
     });
     const autoMerged = await enableGitHubPullRequestAutoMerge(
-      'https://github.invalid/QwenLM/qwen-code/pull/42',
+      'https://github.com/QwenLM/qwen-code/pull/42',
       tmpDir,
       {
         method: 'squash',

@@ -61,7 +61,7 @@ const LS_TREE_BATCH_SIZE = 200;
 // Keep each `git ls-tree` command line well below Windows' 32,767-char ceiling.
 const LS_TREE_MAX_BATCH_CHARS = 16_000;
 const NESTED_RULE_HEADER_RE =
-  /^### From (.+)\/(?:AGENTS|QWEN)\.md \(applies to `\1\/\*\*`\)$/;
+  /^### From (.+)\/(?:AGENTS|MARIADB-SHELL-AGENT)\.md \(applies to `\1\/\*\*`\)$/;
 
 function fenceAfter(line: string, fence: string): string {
   if (fence) {

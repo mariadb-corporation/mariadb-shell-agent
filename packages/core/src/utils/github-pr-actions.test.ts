@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -80,7 +79,7 @@ describe('github-pr-actions', () => {
     it('parses standard, suffixed, and enterprise port URLs while rejecting dot segments', () => {
       expect(
         parseGitHubPullRequestTarget(
-          'https://github.invalid/QwenLM/qwen-code/pull/1234/files',
+          'https://github.com/QwenLM/qwen-code/pull/1234/files',
         ),
       ).toEqual({
         host: 'github.com',
@@ -141,11 +140,11 @@ describe('github-pr-actions', () => {
       mockExecOnce({
         stdout: JSON.stringify({
           message: 'Updating pull request branch.',
-          url: 'https://api.github.invalid/repos/QwenLM/qwen-code/pulls/42',
+          url: 'https://api.github.com/repos/QwenLM/qwen-code/pulls/42',
         }),
       });
       const res = await updateGitHubPullRequestBranch(
-        'https://github.invalid/QwenLM/qwen-code/pull/42',
+        'https://github.com/QwenLM/qwen-code/pull/42',
         tmpDir,
         {
           expectedHeadSha: 'deadbeef1234',
@@ -182,7 +181,7 @@ describe('github-pr-actions', () => {
         }),
       });
       const res = await updateGitHubPullRequestBranch(
-        'https://github.invalid/QwenLM/qwen-code/pull/42',
+        'https://github.com/QwenLM/qwen-code/pull/42',
         tmpDir,
       );
       expect(res.kind).toBe('ok');
@@ -333,7 +332,7 @@ describe('github-pr-actions', () => {
         }),
       });
       const res = await fetchGitHubPullRequestBlockingReviews(
-        'https://github.invalid/QwenLM/qwen-code/pull/100',
+        'https://github.com/QwenLM/qwen-code/pull/100',
         tmpDir,
       );
       const call = getLastCall();
@@ -610,7 +609,7 @@ describe('github-pr-actions', () => {
     it('calls REST PUT dismissals scoped to owner/repo/number/reviewId', async () => {
       mockExecOnce({ stdout: '{"state":"DISMISSED"}' });
       const res = await dismissGitHubPullRequestReview(
-        'https://github.invalid/QwenLM/qwen-code/pull/42',
+        'https://github.com/QwenLM/qwen-code/pull/42',
         tmpDir,
         {
           reviewId: '6311345541',

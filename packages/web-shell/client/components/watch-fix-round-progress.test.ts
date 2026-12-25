@@ -59,7 +59,7 @@ function makeQuietWaitPayload(pr = 21076): Record<string, unknown> {
     pr,
     repo: 'QwenLM/qwen-code',
     host: 'github.com',
-    url: `https://github.invalid/QwenLM/qwen-code/pull/${pr}`,
+    url: `https://github.com/QwenLM/qwen-code/pull/${pr}`,
     headSha: '685bd95ca4fba79ba0383442a2a76d83c85ed130',
     roundId: 'r-1',
     eventCount: 1,
@@ -86,7 +86,7 @@ describe('parseWatchFixRoundTrigger', () => {
     ).toEqual({ kind: 'tick', pr: 21076 });
     expect(
       parseWatchFixRoundTrigger(
-        '/autofix-pr after-fix https://github.invalid/QwenLM/qwen-code/pull/21076 --autonomous',
+        '/autofix-pr after-fix https://github.com/QwenLM/qwen-code/pull/21076 --autonomous',
       ),
     ).toEqual({ kind: 'after-fix', pr: 21076 });
     expect(parseWatchFixRoundTrigger('/autofix-pr status 21076')).toEqual({
@@ -762,8 +762,7 @@ describe('applyWatchFixRoundProgress — folding safety & mutual exclusion', () 
       msgItem({
         id: 'u-fix-f1',
         role: 'user',
-        content:
-          '/autofix-pr https://github.invalid/QwenLM/qwen-code/pull/21076',
+        content: '/autofix-pr https://github.com/QwenLM/qwen-code/pull/21076',
         timestamp: 500_000,
       }),
       msgItem({
@@ -854,8 +853,7 @@ describe('applyWatchFixRoundProgress — folding safety & mutual exclusion', () 
       msgItem({
         id: 'u-f2',
         role: 'user',
-        content:
-          '/autofix-pr https://github.invalid/QwenLM/qwen-code/pull/21188',
+        content: '/autofix-pr https://github.com/QwenLM/qwen-code/pull/21188',
         timestamp: 800_000,
       }),
       msgItem({
@@ -906,8 +904,7 @@ describe('applyWatchFixRoundProgress — folding safety & mutual exclusion', () 
         msgItem({
           id: 'u-f3a',
           role: 'user',
-          content:
-            '/autofix-pr https://github.invalid/QwenLM/qwen-code/pull/21188',
+          content: '/autofix-pr https://github.com/QwenLM/qwen-code/pull/21188',
         }),
         msgItem({
           id: 'tg-f3a',

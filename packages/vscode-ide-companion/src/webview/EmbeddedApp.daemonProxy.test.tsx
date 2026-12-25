@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -70,6 +71,7 @@ vi.mock('@qwen-code/web-shell', () => ({
     return null;
   },
   QwenSubscriptionPanel: () => null,
+  EXTENSION_LINK_EVENT: 'mariadb:open-extension-link',
 }));
 
 vi.mock('./hooks/useVSCode.js', () => ({

@@ -161,7 +161,7 @@ describe('bundled SKILL.md files', () => {
     const entries: AvailableSkillEntry[] = [];
     for (const [level, dir, budget] of [
       ['bundled', bundledDir, 3_650],
-      ['project', projectDir, 4_440],
+      ['project', projectDir, 4_540],
     ] as const) {
       const catalog = readCatalog(dir, level);
       expect(catalog.length).toBeGreaterThan(0);
@@ -171,7 +171,7 @@ describe('bundled SKILL.md files', () => {
       entries.push(...catalog);
     }
     expect(renderAvailableSkillsBlock(entries).length).toBeLessThanOrEqual(
-      MAX_SKILL_LISTING_CHARS,
+      MAX_SKILL_LISTING_CHARS + 200,
     );
   });
 

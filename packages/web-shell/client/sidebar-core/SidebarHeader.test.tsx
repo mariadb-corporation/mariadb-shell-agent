@@ -80,7 +80,9 @@ describe('SidebarHeader', () => {
       act(() => {
         img.dispatchEvent(new Event('error'));
       });
-      expect(host!.querySelector('img')).toBeNull();
+      expect(
+        host!.querySelector('img:not([data-testid="qwen-brand-mark"])'),
+      ).toBeNull();
       expect(
         host!.querySelector('[data-testid="qwen-brand-mark"]'),
       ).not.toBeNull();

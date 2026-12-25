@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -18,7 +17,7 @@ import { execFile } from 'node:child_process';
 import { fetchGitHubPullRequestDecision } from './github-pr-decision.js';
 import { DECISION_MIDDLE_COMMENTS_PAGE_MAX } from './github-pr-decision-comment-window.js';
 
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/42';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/42';
 const HEAD_SHA = 'a'.repeat(40);
 
 type ExecCallback = (
@@ -125,7 +124,7 @@ function makeVerifyComment(
       '',
       `Report for ${id}`,
     ].join('\n'),
-    url: `https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-${id}`,
+    url: `https://github.com/QwenLM/qwen-code/pull/42#issuecomment-${id}`,
   };
 }
 
@@ -136,7 +135,7 @@ function makeHumanComment(id: string, timestamp: string) {
     createdAt: timestamp,
     updatedAt: timestamp,
     body: 'chatter',
-    url: `https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-${id}`,
+    url: `https://github.com/QwenLM/qwen-code/pull/42#issuecomment-${id}`,
   };
 }
 

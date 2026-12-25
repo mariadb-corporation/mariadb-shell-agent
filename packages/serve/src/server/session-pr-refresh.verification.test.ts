@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -34,7 +33,7 @@ vi.mock('@qwen-code/qwen-code-core', async (importOriginal) => ({
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000463';
 const PR_NUMBER = 20304;
-const PR_URL = `https://github.invalid/QwenLM/qwen-code/pull/${PR_NUMBER}`;
+const PR_URL = `https://github.com/QwenLM/qwen-code/pull/${PR_NUMBER}`;
 const WATCH_IDENTITY: PrWatchIdentity = {
   host: 'github.com',
   repo: 'QwenLM/qwen-code',

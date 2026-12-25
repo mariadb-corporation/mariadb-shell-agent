@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -25,7 +24,7 @@ import {
   sanitizeBoundedPatch,
 } from './github-pr-file-diff.js';
 
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/42';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/42';
 const HEAD_SHA = 'a'.repeat(40);
 const OTHER_SHA = 'b'.repeat(40);
 type ExecCb = (error: Error | null, stdout: string, stderr: string) => void;
@@ -155,7 +154,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         changes: 3,
         patch:
           '@@ -1,2 +1,3 @@\n const a = 1;\n-const b = 2;\n+const b = 3;\n+const c = 4;',
-        blob_url: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fapp.ts`,
+        blob_url: `https://github.com/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fapp.ts`,
       },
       {
         filename: 'src/moved.ts',
@@ -164,7 +163,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         additions: 0,
         deletions: 0,
         changes: 0,
-        blob_url: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fmoved.ts`,
+        blob_url: `https://github.com/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fmoved.ts`,
       },
       {
         filename: 'assets/logo.png',
@@ -172,7 +171,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         additions: 0,
         deletions: 0,
         changes: 0,
-        blob_url: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_SHA}/assets%2Flogo.png`,
+        blob_url: `https://github.com/QwenLM/qwen-code/blob/${HEAD_SHA}/assets%2Flogo.png`,
       },
       {
         filename: 'dist/huge.json',
@@ -189,7 +188,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         deletions: 10,
         changes: 10,
         patch: '@@ -1,2 +0,0 @@\n-old1\n-old2',
-        blob_url: `https://github.invalid/QwenLM/qwen-code/blob/${OTHER_SHA}/src%2Fdeleted.ts`,
+        blob_url: `https://github.com/QwenLM/qwen-code/blob/${OTHER_SHA}/src%2Fdeleted.ts`,
       },
     ]);
 
@@ -211,7 +210,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         changes: 3,
         patch:
           '@@ -1,2 +1,3 @@\n const a = 1;\n-const b = 2;\n+const b = 3;\n+const c = 4;',
-        blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fapp.ts`,
+        blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fapp.ts`,
       },
       {
         path: 'src/moved.ts',
@@ -221,7 +220,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         deletions: 0,
         changes: 0,
         noPatchReason: 'renamed_without_changes',
-        blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fmoved.ts`,
+        blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_SHA}/src%2Fmoved.ts`,
       },
       {
         path: 'assets/logo.png',
@@ -230,7 +229,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         deletions: 0,
         changes: 0,
         noPatchReason: 'binary_or_empty',
-        blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_SHA}/assets%2Flogo.png`,
+        blobUrl: `https://github.com/QwenLM/qwen-code/blob/${HEAD_SHA}/assets%2Flogo.png`,
       },
       {
         path: 'dist/huge.json',
@@ -248,7 +247,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         deletions: 10,
         changes: 10,
         patch: '@@ -1,2 +0,0 @@\n-old1\n-old2',
-        blobUrl: `https://github.invalid/QwenLM/qwen-code/blob/${OTHER_SHA}/src%2Fdeleted.ts`,
+        blobUrl: `https://github.com/QwenLM/qwen-code/blob/${OTHER_SHA}/src%2Fdeleted.ts`,
       },
     ]);
   });
@@ -363,7 +362,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         additions: 1,
         deletions: 0,
         patch: '@@ -1 +1 @@\n+a',
-        blob_url: `https://github.invalid/QwenLM/qwen-code/blob/${HEAD_SHA}/a.ts`,
+        blob_url: `https://github.com/QwenLM/qwen-code/blob/${HEAD_SHA}/a.ts`,
       },
       {
         filename: 'b.ts',
@@ -371,7 +370,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         additions: 1,
         deletions: 0,
         patch: '@@ -1 +1 @@\n+b',
-        blob_url: `https://github.invalid/QwenLM/qwen-code/blob/${OTHER_SHA}/b.ts`,
+        blob_url: `https://github.com/QwenLM/qwen-code/blob/${OTHER_SHA}/b.ts`,
       },
     ]);
     const res = parseGitHubPullRequestFilesPageRest(raw, 1);
@@ -388,7 +387,7 @@ describe('parseGitHubPullRequestFilesPageRest', () => {
         additions: 1,
         deletions: 0,
         patch: '@@ -1 +1 @@\n+a',
-        blob_url: `https://github.invalid/QwenLM/qwen-code/blob/${OTHER_SHA}/a.ts`,
+        blob_url: `https://github.com/QwenLM/qwen-code/blob/${OTHER_SHA}/a.ts`,
       },
     ]);
     const res = parseGitHubPullRequestFilesPageRest(raw, 1);

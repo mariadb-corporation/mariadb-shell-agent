@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -201,13 +200,13 @@ describe('fetchPullRequestsForHead and fork-branch fallback', () => {
           JSON.stringify([
             {
               number: 999,
-              url: 'https://github.invalid/QwenLM/qwen-code/pull/999',
+              url: 'https://github.com/QwenLM/qwen-code/pull/999',
               state: 'OPEN',
               headRepositoryOwner: { login: 'someone-else' },
             },
             {
               number: 21192,
-              url: 'https://github.invalid/QwenLM/qwen-code/pull/21192',
+              url: 'https://github.com/QwenLM/qwen-code/pull/21192',
               state: 'OPEN',
               headRefName: 'fix/fork-branch',
               headRepositoryOwner: { login: 'wenshao' },
@@ -223,7 +222,7 @@ describe('fetchPullRequestsForHead and fork-branch fallback', () => {
     expect(await fetchCurrentBranchPullRequest(repoDir)).toEqual({
       status: 'pr',
       number: 21192,
-      url: 'https://github.invalid/QwenLM/qwen-code/pull/21192',
+      url: 'https://github.com/QwenLM/qwen-code/pull/21192',
       state: 'open',
       headRefName: 'fix/fork-branch',
     });

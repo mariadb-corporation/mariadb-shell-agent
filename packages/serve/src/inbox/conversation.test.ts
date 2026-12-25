@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -375,7 +376,9 @@ it('uses Anthropic native x-api-key vs proxy Bearer/x-app/claude-cli headers and
   expect(nativeHeaders['anthropic-version']).toBe('2023-06-01');
   expect(nativeHeaders['Authorization']).toBeUndefined();
   expect(nativeHeaders['x-app']).toBeUndefined();
-  expect(nativeHeaders['User-Agent']).toMatch(/^QwenCode\/1\.2\.3-host /);
+  expect(nativeHeaders['User-Agent']).toMatch(
+    /^MariaDBShellAgent\/1\.2\.3-host /,
+  );
   expect(nativeHeaders['User-Agent']).not.toContain('claude-cli');
 
   const proxyHeaders = calls[1].init.headers as Record<string, string>;
@@ -399,7 +402,7 @@ it('uses Anthropic native x-api-key vs proxy Bearer/x-app/claude-cli headers and
   expect(subdomainHeaders['x-api-key']).toBe('native-secret');
   expect(subdomainHeaders['Authorization']).toBeUndefined();
   expect(subdomainHeaders['x-app']).toBeUndefined();
-  expect(subdomainHeaders['User-Agent']).toMatch(/^QwenCode\//);
+  expect(subdomainHeaders['User-Agent']).toMatch(/^MariaDBShellAgent\//);
 
   const sentBody = JSON.parse(String(calls[1].init.body));
   expect(sentBody).toEqual({

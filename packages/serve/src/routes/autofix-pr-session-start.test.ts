@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -130,11 +129,9 @@ function sentPromptTexts(sendPrompt: ReturnType<typeof vi.fn>): string[] {
 describe('autofix-pr session start helpers', () => {
   it('parses and normalizes valid PR URLs and rejects malformed or credentialed URLs', () => {
     expect(
-      parseAutofixPrUrl(
-        'https://GitHub.invalid/QwenLM/qwen-code/pull/42/files',
-      ),
+      parseAutofixPrUrl('https://GitHub.com/QwenLM/qwen-code/pull/42/files'),
     ).toEqual({
-      prUrl: 'https://github.invalid/QwenLM/qwen-code/pull/42',
+      prUrl: 'https://github.com/QwenLM/qwen-code/pull/42',
       host: 'github.com',
       owner: 'QwenLM',
       repo: 'qwen-code',

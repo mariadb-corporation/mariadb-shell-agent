@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -45,8 +44,8 @@ const PR_IDENTITY: PrWatchIdentity = {
   repo: 'QwenLM/qwen-code',
   number: 20800,
 };
-const PR_KEY = 'github.invalid/qwenlm/qwen-code#20800';
-const PR_URL = 'https://github.invalid/QwenLM/qwen-code/pull/20800';
+const PR_KEY = 'github.com/qwenlm/qwen-code#20800';
+const PR_URL = 'https://github.com/QwenLM/qwen-code/pull/20800';
 const WORKSPACE = '/workspace/repo';
 const HEAD_1 = '1111111111111111111111111111111111111111';
 const HEAD_2 = '2222222222222222222222222222222222222222';
@@ -630,7 +629,7 @@ describe('AutofixPostFixAuditPipeline', () => {
         repo: 'QwenLM/qwen-code',
         number: num,
       };
-      const key = `github.invalid/qwenlm/qwen-code#${num}`;
+      const key = `github.com/qwenlm/qwen-code#${num}`;
       pipeline.recordRepairDispatched({
         prKey: key,
         identity: id,
@@ -693,9 +692,9 @@ describe('AutofixPostFixAuditPipeline', () => {
       onFindingsFixRequest: vi.fn().mockReturnValue({ accepted: true }),
     });
     const pr2 = { host: 'github.com', repo: 'QwenLM/qwen-code', number: 2 };
-    const pr2Key = 'github.invalid/qwenlm/qwen-code#2';
+    const pr2Key = 'github.com/qwenlm/qwen-code#2';
     const pr3 = { host: 'github.com', repo: 'QwenLM/qwen-code', number: 3 };
-    const pr3Key = 'github.invalid/qwenlm/qwen-code#3';
+    const pr3Key = 'github.com/qwenlm/qwen-code#3';
     pipeline.recordRepairDispatched({
       prKey: PR_KEY,
       identity: PR_IDENTITY,
@@ -711,7 +710,7 @@ describe('AutofixPostFixAuditPipeline', () => {
     const pr2Recipient = {
       ...DEFAULT_RECIPIENT,
       sessionId: 'sess-2',
-      url: 'https://github.invalid/QwenLM/qwen-code/pull/2',
+      url: 'https://github.com/QwenLM/qwen-code/pull/2',
     };
     expect(
       pipeline.observePrState({
@@ -733,7 +732,7 @@ describe('AutofixPostFixAuditPipeline', () => {
         recipient: {
           ...DEFAULT_RECIPIENT,
           sessionId: 'sess-3',
-          url: 'https://github.invalid/QwenLM/qwen-code/pull/3',
+          url: 'https://github.com/QwenLM/qwen-code/pull/3',
         },
         hasActionableIssue: false,
       }).status,
@@ -1166,7 +1165,7 @@ describe('AutofixPostFixAuditPipeline', () => {
     for (let i = 0; i < threshold + 10; i += 1) {
       const number = 1000 + i;
       pipeline.observePrState({
-        prKey: `github.invalid/qwenlm/qwen-code#${number}`,
+        prKey: `github.com/qwenlm/qwen-code#${number}`,
         state: makeWatchState({
           pr: { host: 'github.com', repo: 'QwenLM/qwen-code', number },
         }),
@@ -1181,7 +1180,7 @@ describe('AutofixPostFixAuditPipeline', () => {
     const metadata = pipeline.getSnapshot().metadata;
     expect(Object.keys(metadata).length).toBeLessThanOrEqual(threshold);
     expect(
-      metadata[`github.invalid/qwenlm/qwen-code#${1000 + threshold + 9}`],
+      metadata[`github.com/qwenlm/qwen-code#${1000 + threshold + 9}`],
     ).toBeDefined();
     expect(metadata[PR_KEY]).toBeUndefined();
   });

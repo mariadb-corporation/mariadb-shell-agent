@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -27,7 +26,7 @@ function makeRoundBeginPayload(
     pr: 20820,
     repo: 'QwenLM/qwen-code',
     host: 'github.com',
-    url: 'https://github.invalid/QwenLM/qwen-code/pull/20820',
+    url: 'https://github.com/QwenLM/qwen-code/pull/20820',
     title: 'Fix watch checks',
     isDraft: false,
     headSha: '685bd95ca4fba79ba0383442a2a76d83c85ed130',
@@ -53,7 +52,7 @@ function makeSnapshotPayload(
     action: 'wait',
     headSha: 'abc123def456',
     isDraft: false,
-    url: 'https://github.invalid/QwenLM/qwen-code/pull/20820',
+    url: 'https://github.com/QwenLM/qwen-code/pull/20820',
     truncated: [],
     events: 0,
     eventTypes: [],

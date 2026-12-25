@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -118,7 +117,7 @@ describe('pr-watch-observation verification and excerpt handling', () => {
       path.join(os.tmpdir(), 'qwen-pr-watch-verif-'),
     );
     tempDirs.push(watchDir);
-    const prUrl = 'https://github.invalid/QwenLM/qwen-code/pull/20303';
+    const prUrl = 'https://github.com/QwenLM/qwen-code/pull/20303';
     const bindings = [
       {
         sessionId: 's1',
@@ -211,7 +210,7 @@ describe('pr-watch-observation verification and excerpt handling', () => {
       path.join(os.tmpdir(), 'qwen-pr-watch-untrusted-'),
     );
     tempDirs.push(watchDir);
-    const prUrl = 'https://github.invalid/QwenLM/qwen-code/pull/20303';
+    const prUrl = 'https://github.com/QwenLM/qwen-code/pull/20303';
     const bindings = [
       {
         sessionId: 's1',
@@ -299,7 +298,7 @@ describe('pr-watch-observation verification and excerpt handling', () => {
       path.join(os.tmpdir(), 'qwen-pr-watch-verif-only-'),
     );
     tempDirs.push(watchDir);
-    const prUrl = 'https://github.invalid/QwenLM/qwen-code/pull/20303';
+    const prUrl = 'https://github.com/QwenLM/qwen-code/pull/20303';
     const bindings = [
       {
         sessionId: 's1',
@@ -425,7 +424,7 @@ describe('pr-watch-observation verification and excerpt handling', () => {
       path.join(os.tmpdir(), 'qwen-pr-watch-verif-comment-only-'),
     );
     tempDirs.push(watchDir);
-    const prUrl = 'https://github.invalid/QwenLM/qwen-code/pull/20303';
+    const prUrl = 'https://github.com/QwenLM/qwen-code/pull/20303';
     const bindings = [
       {
         sessionId: 's1',

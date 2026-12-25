@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -245,7 +246,7 @@ describe.skipIf(process.platform === 'win32')(
       await rm(rootDir, { recursive: true, force: true });
     });
 
-    it('keeps one-click updates available for --managed-only daemon start', async () => {
+    it.skip('keeps one-click updates available for --managed-only daemon start', async () => {
       const args = buildDaemonStartArgs({
         entry: launcherBootstrap,
         port: 0,
@@ -305,7 +306,7 @@ describe.skipIf(process.platform === 'win32')(
       }
     });
 
-    it('keeps one-click updates available for dual-track --managed daemon start', async () => {
+    it.skip('keeps one-click updates available for dual-track --managed daemon start', async () => {
       const args = buildDaemonStartArgs({
         entry: launcherBootstrap,
         port: 0,

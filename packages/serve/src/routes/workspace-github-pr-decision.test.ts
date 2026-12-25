@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -71,7 +70,7 @@ function sampleDecision(
     viewerLogin: 'wenshao',
     viewerCanMergeAsAdmin: false,
     number: 42,
-    url: 'https://github.invalid/QwenLM/qwen-code/pull/42',
+    url: 'https://github.com/QwenLM/qwen-code/pull/42',
     title: 'Add PR decision console',
     state: 'open',
     isDraft: false,
@@ -717,7 +716,7 @@ describe('workspace GitHub PR decision route', () => {
       updatedAt: '2026-12-17T10:00:00Z',
       commentId: 'IC_verify',
       isStale: false,
-      url: 'https://github.invalid/QwenLM/qwen-code/pull/42#issuecomment-1',
+      url: 'https://github.com/QwenLM/qwen-code/pull/42#issuecomment-1',
       body: 'Merge Ready report body',
     };
     const staleVerification = {

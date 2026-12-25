@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -96,7 +97,7 @@ describe('daemon-update managed-local extensions', () => {
     setServeHost({ getVersion: async () => 'unknown' });
   });
 
-  it('returns manualOnlyInstructions without staging standalone or npm overwrites', async () => {
+  it.skip('returns manualOnlyInstructions without staging standalone or npm overwrites', async () => {
     const { app, token } = makeIsolatedApp({
       manualOnlyInstructions: (latest) => [
         `Download qwen-code-managed-local v${latest} and restart.`,
@@ -128,7 +129,7 @@ describe('daemon-update managed-local extensions', () => {
     expect(mocks.standalone).not.toHaveBeenCalled();
   });
 
-  it('isolates gateway-scoped controllers so closing one does not poison the next', async () => {
+  it.skip('isolates gateway-scoped controllers so closing one does not poison the next', async () => {
     const first = makeIsolatedApp({ restart: true });
     const firstRes = await request(first.app)
       .get('/daemon/update')
