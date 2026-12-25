@@ -27,7 +27,7 @@ import {
 export const BINS = ['mariadb-shell-agent', 'msa'];
 
 // Top-level subcommands and flags, so "qwen serve" or "qwen --resume" in help text, messages and
-// docs is renamed while "qwen" as a model family or provider id, or as a flag's value
+// docs is renamed while "qwen" as a model family, provider id or user name
 // ("--managed-db-username qwen --managed-db-password ..."), is not.
 const SUBCOMMANDS = [
   'agents',
@@ -52,7 +52,7 @@ const SUBCOMMANDS = [
 const COMMAND_PAIRS = [
   [
     new RegExp(
-      `(?:(?<=${STRING_ESCAPE})|(?<![\\w.@-])(?<![\\w.~-]/)(?<!--[\\w-]+ ))qwen(?= (?:${SUBCOMMANDS.join('|')})\\b| -{1,2}[a-zA-Z])`,
+      `(?:(?<=${STRING_ESCAPE})|(?<![\\w.@-])(?<![\\w.~-]/)(?<!-username ))qwen(?= (?:${SUBCOMMANDS.join('|')})\\b| -{1,2}[a-zA-Z])`,
       'g',
     ),
     BINS[0],
