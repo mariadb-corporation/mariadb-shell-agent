@@ -25,7 +25,7 @@ npm packages
    section per distinct text.
 
    - @a2a-js/sdk 1.1.0: Apache-2.0
-   - @agentclientprotocol/sdk 0.14.1: Apache-2.0
+   - @agentclientprotocol/sdk 0.22.1: Apache-2.0
    - @alcalzone/ansi-tokenize 0.3.0: MIT
    - @antfu/install-pkg 1.1.0: MIT
    - @anthropic-ai/sdk 0.36.3: MIT
@@ -77,8 +77,8 @@ npm packages
    - @marijn/find-cluster-break 1.0.2: MIT
    - @mermaid-js/parser 1.2.1: MIT
    - @mixmark-io/domino 2.2.0: BSD-2-Clause
-   - @modelcontextprotocol/client 2.4.0: Apache-2.0
-   - @modelcontextprotocol/core 2.4.0: Apache-2.0
+   - @modelcontextprotocol/client 2.6.0: Apache-2.0
+   - @modelcontextprotocol/core 2.6.0: Apache-2.0
    - @modelcontextprotocol/ext-apps 1.7.5: MIT
    - @modelcontextprotocol/sdk 1.32.2: MIT
    - @noble/hashes 1.8.0: MIT
@@ -128,6 +128,7 @@ npm packages
    - @opentelemetry/sdk-trace-base 2.10.0: Apache-2.0
    - @opentelemetry/sdk-trace-node 2.10.0: Apache-2.0
    - @opentelemetry/semantic-conventions 1.36.0: Apache-2.0
+   - @opentelemetry/semantic-conventions 1.45.0: Apache-2.0
    - @pierre/diffs 1.5.2: apache-2.0
    - @pierre/theme 2.0.0: apache-2.0
    - @pierre/theming 1.0.0: apache-2.0
@@ -204,19 +205,19 @@ npm packages
    - @radix-ui/react-visually-hidden 1.2.7: MIT
    - @radix-ui/rect 1.1.2: MIT
    - @selderee/plugin-htmlparser2 0.12.0: MIT
-   - @shikijs/core 1.29.2: MIT
+   - @shikijs/core 3.20.0: MIT
    - @shikijs/core 4.5.0: MIT
-   - @shikijs/engine-javascript 1.29.2: MIT
+   - @shikijs/engine-javascript 3.20.0: MIT
    - @shikijs/engine-javascript 4.5.0: MIT
-   - @shikijs/engine-oniguruma 1.29.2: MIT
+   - @shikijs/engine-oniguruma 3.20.0: MIT
    - @shikijs/engine-oniguruma 4.5.0: MIT
-   - @shikijs/langs 1.29.2: MIT
+   - @shikijs/langs 3.20.0: MIT
    - @shikijs/langs 4.5.0: MIT
    - @shikijs/primitive 4.5.0: MIT
-   - @shikijs/themes 1.29.2: MIT
+   - @shikijs/themes 3.20.0: MIT
    - @shikijs/themes 4.5.0: MIT
    - @shikijs/transformers 4.5.0: MIT
-   - @shikijs/types 1.29.2: MIT
+   - @shikijs/types 3.20.0: MIT
    - @shikijs/types 4.5.0: MIT
    - @shikijs/vscode-textmate 10.0.2: MIT
    - @simple-git/args-pathspec 1.0.4: MIT
@@ -314,7 +315,7 @@ npm packages
    - atomic-sleep 1.0.0: MIT
    - auto-bind 5.0.1: MIT
    - available-typed-arrays 1.0.7: MIT
-   - axios 1.20.0: MIT
+   - axios 1.21.1: MIT
    - bail 2.0.2: MIT
    - balanced-match 1.0.2: MIT
    - balanced-match 4.0.4: MIT
@@ -338,11 +339,13 @@ npm packages
    - browserify-zlib 0.2.0: MIT
    - buffer 5.2.1: MIT
    - buffer-crc32 0.2.13: MIT
+   - buffer-crc32 1.0.0: MIT
    - buffer-equal-constant-time 1.0.1: BSD-3-Clause
    - buffer-from 1.1.2: MIT
    - buffer-xor 1.0.3: MIT
    - builtin-status-codes 3.0.0: MIT
    - bundle-name 4.1.0: MIT
+   - busboy 1.6.0: MIT
    - bytes 3.1.2: MIT
    - cached-path-relative 1.1.0: MIT
    - call-bind 1.0.8: MIT
@@ -469,11 +472,14 @@ npm packages
    - dingtalk-stream-sdk-nodejs 2.0.4: MIT
    - docx-preview 0.4.1: Apache-2.0
    - dom-serializer 2.0.0: MIT
+   - dom-serializer 3.2.0: MIT
    - domain-browser 1.2.0: MIT
    - domelementtype 2.3.0: BSD-2-Clause
+   - domelementtype 3.0.0: BSD-2-Clause
    - domhandler 5.0.3: BSD-2-Clause
+   - domhandler 6.0.1: BSD-2-Clause
    - dompurify 3.4.17: (MPL-2.0 OR Apache-2.0)
-   - domutils 3.2.2: BSD-2-Clause
+   - domutils 4.1.2: BSD-2-Clause
    - dotenv 17.4.2: BSD-2-Clause
    - dunder-proto 1.0.1: MIT
    - duplexer2 0.1.4: BSD-3-Clause
@@ -483,21 +489,19 @@ npm packages
    - elliptic 6.6.1: MIT
    - emoji-regex 8.0.0: MIT
    - emoji-regex 10.6.0: MIT
-   - emoji-regex-xs 1.0.0: MIT
    - encodeurl 2.0.0: MIT
    - encoding-japanese 2.3.0: MIT
    - encoding-japanese 2.4.0: MIT
    - entities 4.5.0: BSD-2-Clause
-   - entities 6.0.1: BSD-2-Clause
-   - entities 7.0.1: BSD-2-Clause
    - entities 8.1.0: BSD-2-Clause
+   - entities 9.0.0: BSD-2-Clause
    - environment 1.1.0: MIT
    - es-define-property 1.0.1: MIT
    - es-errors 1.3.0: MIT
    - es-module-lexer 2.3.2: MIT
    - es-object-atoms 1.1.1: MIT
    - es-set-tostringtag 2.1.0: MIT
-   - es-toolkit 1.46.1: MIT
+   - es-toolkit 1.53.2: MIT
    - escalade 3.2.0: MIT
    - escape-html 1.0.3: MIT
    - escape-string-regexp 2.0.0: MIT
@@ -524,6 +528,7 @@ npm packages
    - fd-slicer 1.1.0: MIT
    - fdir 6.5.0: MIT
    - fetch-blob 3.2.0: MIT
+   - fflate 0.8.3: MIT
    - finalhandler 2.1.1: MIT
    - find-up 4.1.0: MIT
    - find-up-simple 1.0.1: MIT
@@ -566,7 +571,7 @@ npm packages
    - hash.js 1.1.7: MIT
    - hasown 2.0.4: MIT
    - hast-util-from-dom 5.0.1: ISC
-   - hast-util-from-html 2.0.3: MIT
+   - hast-util-from-html 2.1.0: MIT
    - hast-util-from-html-isomorphic 2.0.0: MIT
    - hast-util-from-parse5 8.0.3: MIT
    - hast-util-is-element 3.0.0: MIT
@@ -585,7 +590,7 @@ npm packages
    - html-url-attributes 3.0.1: MIT
    - html-void-elements 3.0.0: MIT
    - htmlescape 1.1.1: MIT
-   - htmlparser2 10.1.0: MIT
+   - htmlparser2 11.0.0: MIT
    - http-errors 2.0.1: MIT
    - https-browserify 1.0.0: MIT
    - https-proxy-agent 5.0.1: MIT
@@ -782,7 +787,6 @@ npm packages
    - once 1.4.0: ISC
    - onetime 5.1.2: MIT
    - oniguruma-parser 0.12.2: MIT
-   - oniguruma-to-es 2.3.0: MIT
    - oniguruma-to-es 4.3.6: MIT
    - open 10.2.0: MIT
    - openai 5.11.0: Apache-2.0
@@ -795,12 +799,12 @@ npm packages
    - p-try 2.2.0: MIT
    - package-manager-detector 1.6.0: MIT
    - pako 1.0.11: (MIT AND Zlib)
-   - papaparse 5.5.4: MIT
+   - papaparse 5.7.2: MIT
    - parents 1.0.1: MIT
    - parse-asn1 5.1.10: ISC
    - parse-entities 4.0.2: MIT
    - parse-json 8.3.0: MIT
-   - parse5 7.3.0: MIT
+   - parse5 8.1.1: MIT
    - parseley 0.13.1: MIT
    - parseurl 1.3.3: MIT
    - patch-console 2.0.0: MIT
@@ -873,9 +877,7 @@ npm packages
    - readdirp 4.1.2: MIT
    - real-require 0.2.0: MIT
    - real-require 1.0.0: MIT
-   - regex 5.1.1: MIT
    - regex 6.1.0: MIT
-   - regex-recursion 5.1.1: MIT
    - regex-recursion 6.0.2: MIT
    - regex-utilities 2.3.0: MIT
    - rehype-katex 7.0.1: MIT
@@ -922,7 +924,7 @@ npm packages
    - shebang-command 2.0.0: MIT
    - shebang-regex 3.0.0: MIT
    - shell-quote 1.12.0: MIT
-   - shiki 1.29.2: MIT
+   - shiki 3.20.0: MIT
    - shiki 4.5.0: MIT
    - shiki-files 4.5.0: MIT
    - side-channel 1.1.1: MIT
@@ -951,6 +953,7 @@ npm packages
    - stream-combiner2 1.1.1: MIT
    - stream-http 3.2.0: MIT
    - stream-splicer 2.0.1: MIT
+   - streamsearch 1.1.0: MIT
    - strictdom 1.0.1: MIT
    - string_decoder 1.1.1: MIT
    - string_decoder 1.3.0: MIT
@@ -984,6 +987,8 @@ npm packages
    - tinyexec 1.2.4: MIT
    - tinygradient 1.1.5: MIT
    - tlds 1.261.0: MIT
+   - tldts 6.1.86: MIT
+   - tldts-core 6.1.86: MIT
    - to-buffer 1.2.2: MIT
    - toidentifier 1.0.1: MIT
    - tr46 0.0.3: MIT
@@ -1062,6 +1067,7 @@ npm packages
    - yargs-parser 21.1.1: ISC
    - yauzl 2.10.0: MIT
    - yauzl 3.4.0: MIT
+   - yazl 3.3.1: MIT
    - yocto-queue 1.2.2: MIT
    - yoga-layout 3.2.1: MIT
    - zod 4.6.6: MIT
@@ -1070,7 +1076,7 @@ npm packages
    - zwitch 2.0.4: MIT
 
 ==============================================================================
-@a2a-js/sdk 1.1.0, @chevrotain/types 11.1.2, @google/genai 2.6.0, @opentelemetry/api 1.9.0, @opentelemetry/api-logs 0.221.0, @opentelemetry/configuration 0.221.0, @opentelemetry/context-async-hooks 2.10.0, @opentelemetry/core 2.10.0, @opentelemetry/exporter-logs-otlp-grpc 0.221.0, @opentelemetry/exporter-logs-otlp-http 0.221.0, @opentelemetry/exporter-logs-otlp-proto 0.221.0, @opentelemetry/exporter-metrics-otlp-grpc 0.221.0, @opentelemetry/exporter-metrics-otlp-http 0.221.0, @opentelemetry/exporter-metrics-otlp-proto 0.221.0, @opentelemetry/exporter-prometheus 0.221.0, @opentelemetry/exporter-trace-otlp-grpc 0.221.0, @opentelemetry/exporter-trace-otlp-http 0.221.0, @opentelemetry/exporter-trace-otlp-proto 0.221.0, @opentelemetry/exporter-zipkin 2.10.0, @opentelemetry/instrumentation 0.221.0, @opentelemetry/instrumentation-http 0.221.0, @opentelemetry/instrumentation-undici 0.31.0, @opentelemetry/otlp-exporter-base 0.221.0, @opentelemetry/otlp-grpc-exporter-base 0.221.0, @opentelemetry/otlp-transformer 0.221.0, @opentelemetry/propagator-b3 2.10.0, @opentelemetry/propagator-jaeger 2.10.0, @opentelemetry/resources 2.10.0, @opentelemetry/sdk-logs 0.221.0, @opentelemetry/sdk-metrics 2.10.0, @opentelemetry/sdk-node 0.221.0, @opentelemetry/sdk-trace 2.10.0, @opentelemetry/sdk-trace-base 2.10.0, @opentelemetry/sdk-trace-node 2.10.0, @opentelemetry/semantic-conventions 1.36.0, dompurify 3.4.17, gaxios 7.1.4, gcp-metadata 8.1.2, google-auth-library 10.6.2, google-logging-utils 1.1.3, long 5.3.2, spdx-correct 3.2.0, validate-npm-package-license 3.0.4
+@a2a-js/sdk 1.1.0, @chevrotain/types 11.1.2, @google/genai 2.6.0, @opentelemetry/api 1.9.0, @opentelemetry/api-logs 0.221.0, @opentelemetry/configuration 0.221.0, @opentelemetry/context-async-hooks 2.10.0, @opentelemetry/core 2.10.0, @opentelemetry/exporter-logs-otlp-grpc 0.221.0, @opentelemetry/exporter-logs-otlp-http 0.221.0, @opentelemetry/exporter-logs-otlp-proto 0.221.0, @opentelemetry/exporter-metrics-otlp-grpc 0.221.0, @opentelemetry/exporter-metrics-otlp-http 0.221.0, @opentelemetry/exporter-metrics-otlp-proto 0.221.0, @opentelemetry/exporter-prometheus 0.221.0, @opentelemetry/exporter-trace-otlp-grpc 0.221.0, @opentelemetry/exporter-trace-otlp-http 0.221.0, @opentelemetry/exporter-trace-otlp-proto 0.221.0, @opentelemetry/exporter-zipkin 2.10.0, @opentelemetry/instrumentation 0.221.0, @opentelemetry/instrumentation-http 0.221.0, @opentelemetry/instrumentation-undici 0.31.0, @opentelemetry/otlp-exporter-base 0.221.0, @opentelemetry/otlp-grpc-exporter-base 0.221.0, @opentelemetry/otlp-transformer 0.221.0, @opentelemetry/propagator-b3 2.10.0, @opentelemetry/propagator-jaeger 2.10.0, @opentelemetry/resources 2.10.0, @opentelemetry/sdk-logs 0.221.0, @opentelemetry/sdk-metrics 2.10.0, @opentelemetry/sdk-node 0.221.0, @opentelemetry/sdk-trace 2.10.0, @opentelemetry/sdk-trace-base 2.10.0, @opentelemetry/sdk-trace-node 2.10.0, @opentelemetry/semantic-conventions 1.36.0, @opentelemetry/semantic-conventions 1.45.0, dompurify 3.4.17, gaxios 7.1.4, gcp-metadata 8.1.2, google-auth-library 10.6.2, google-logging-utils 1.1.3, long 5.3.2, spdx-correct 3.2.0, validate-npm-package-license 3.0.4
 git+https://github.com/a2aproject/a2a-js
 git://github.com/Chevrotain/chevrotain
 https://github.com/googleapis/js-genai
@@ -1287,7 +1293,7 @@ Apache License
    limitations under the License.
 
 ==============================================================================
-@agentclientprotocol/sdk 0.14.1
+@agentclientprotocol/sdk 0.22.1
 git+https://github.com/agentclientprotocol/typescript-sdk
 ==============================================================================
 
@@ -2552,7 +2558,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-@modelcontextprotocol/client 2.4.0, @modelcontextprotocol/core 2.4.0, @modelcontextprotocol/ext-apps 1.7.5
+@modelcontextprotocol/client 2.6.0, @modelcontextprotocol/core 2.6.0, @modelcontextprotocol/ext-apps 1.7.5
 git+https://github.com/modelcontextprotocol/typescript-sdk
 https://github.com/modelcontextprotocol/ext-apps
 ==============================================================================
@@ -3744,7 +3750,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@shikijs/core 1.29.2, @shikijs/core 4.5.0, @shikijs/engine-javascript 1.29.2, @shikijs/engine-javascript 4.5.0, @shikijs/engine-oniguruma 1.29.2, @shikijs/engine-oniguruma 4.5.0, @shikijs/langs 1.29.2, @shikijs/langs 4.5.0, @shikijs/primitive 4.5.0, @shikijs/themes 1.29.2, @shikijs/themes 4.5.0, @shikijs/transformers 4.5.0, @shikijs/types 1.29.2, @shikijs/types 4.5.0, shiki 1.29.2, shiki 4.5.0, shiki-files 4.5.0
+@shikijs/core 3.20.0, @shikijs/core 4.5.0, @shikijs/engine-javascript 3.20.0, @shikijs/engine-javascript 4.5.0, @shikijs/engine-oniguruma 3.20.0, @shikijs/engine-oniguruma 4.5.0, @shikijs/langs 3.20.0, @shikijs/langs 4.5.0, @shikijs/primitive 4.5.0, @shikijs/themes 3.20.0, @shikijs/themes 4.5.0, @shikijs/transformers 4.5.0, @shikijs/types 3.20.0, @shikijs/types 4.5.0, shiki 3.20.0, shiki 4.5.0, shiki-files 4.5.0
 git+https://github.com/shikijs/shiki
 ==============================================================================
 
@@ -5154,7 +5160,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-axios 1.20.0
+axios 1.21.1
 https://github.com/axios/axios
 ==============================================================================
 
@@ -6016,6 +6022,31 @@ FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TOR
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
+buffer-crc32 1.0.0
+git://github.com/brianloveswords/buffer-crc32
+==============================================================================
+
+The MIT License
+
+Copyright (c) 2013-2024 Brian J. Brennan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+==============================================================================
 buffer-equal-constant-time 1.0.1
 https://github.com/goinstant/buffer-equal-constant-time
 ==============================================================================
@@ -6113,6 +6144,32 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+==============================================================================
+busboy 1.6.0, streamsearch 1.1.0
+http://github.com/mscdex/busboy
+http://github.com/mscdex/streamsearch
+==============================================================================
+
+Copyright Brian White. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
 
 ==============================================================================
 bytes 3.1.2
@@ -7816,8 +7873,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ==============================================================================
-decode-named-character-reference 1.3.0, hast-util-from-parse5 8.0.3, hast-util-to-html 9.0.5, hast-util-to-jsx-runtime 2.3.6, hastscript 9.0.1, lowlight 3.3.0, markdown-table 3.0.4, mdast-util-find-and-replace 3.0.2, mdast-util-from-markdown 2.0.3, mdast-util-gfm 3.1.0, mdast-util-gfm-footnote 2.1.0, mdast-util-to-markdown 2.1.2, micromark 4.0.2, micromark-core-commonmark 2.0.3, micromark-extension-gfm-table 2.1.1, micromark-factory-destination 2.0.1, micromark-factory-label 2.0.1, micromark-factory-space 2.0.1, micromark-factory-title 2.0.1, micromark-factory-whitespace 2.0.1, micromark-util-character 2.1.1, micromark-util-chunked 2.0.1, micromark-util-classify-character 2.0.1, micromark-util-combine-extensions 2.0.1, micromark-util-decode-numeric-character-reference 2.0.2, micromark-util-decode-string 2.0.1, micromark-util-encode 2.0.1, micromark-util-html-tag-name 2.0.1, micromark-util-normalize-identifier 2.0.1, micromark-util-resolve-all 2.0.1, micromark-util-sanitize-uri 2.0.1, micromark-util-subtokenize 2.1.0, micromark-util-symbol 2.0.1, micromark-util-types 2.0.2, remark-gfm 4.0.1, remark-rehype 11.1.2, vfile-message 4.0.3
+decode-named-character-reference 1.3.0, hast-util-from-html 2.1.0, hast-util-from-parse5 8.0.3, hast-util-to-html 9.0.5, hast-util-to-jsx-runtime 2.3.6, hastscript 9.0.1, lowlight 3.3.0, markdown-table 3.0.4, mdast-util-find-and-replace 3.0.2, mdast-util-from-markdown 2.0.3, mdast-util-gfm 3.1.0, mdast-util-gfm-footnote 2.1.0, mdast-util-to-markdown 2.1.2, micromark 4.0.2, micromark-core-commonmark 2.0.3, micromark-extension-gfm-table 2.1.1, micromark-factory-destination 2.0.1, micromark-factory-label 2.0.1, micromark-factory-space 2.0.1, micromark-factory-title 2.0.1, micromark-factory-whitespace 2.0.1, micromark-util-character 2.1.1, micromark-util-chunked 2.0.1, micromark-util-classify-character 2.0.1, micromark-util-combine-extensions 2.0.1, micromark-util-decode-numeric-character-reference 2.0.2, micromark-util-decode-string 2.0.1, micromark-util-encode 2.0.1, micromark-util-html-tag-name 2.0.1, micromark-util-normalize-identifier 2.0.1, micromark-util-resolve-all 2.0.1, micromark-util-sanitize-uri 2.0.1, micromark-util-subtokenize 2.1.0, micromark-util-symbol 2.0.1, micromark-util-types 2.0.2, remark-gfm 4.0.1, remark-rehype 11.1.2, vfile-message 4.0.3
 https://github.com/wooorm/decode-named-character-reference
+https://github.com/syntax-tree/hast-util-from-html
 https://github.com/syntax-tree/hast-util-from-parse5
 https://github.com/syntax-tree/hast-util-to-html
 https://github.com/syntax-tree/hast-util-to-jsx-runtime
@@ -8468,6 +8526,19 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
+dom-serializer 3.2.0
+https://github.com/cheeriojs/dom-serializer
+==============================================================================
+
+Copyright © 2022 The Cheerio contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+==============================================================================
 domain-browser 1.2.0
 https://github.com/bevry/domain-browser
 ==============================================================================
@@ -8497,7 +8568,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <!-- /LICENSEFILE -->
 
 ==============================================================================
-domelementtype 2.3.0, domhandler 5.0.3, domutils 3.2.2, entities 4.5.0, entities 6.0.1, entities 7.0.1, entities 8.1.0
+domelementtype 2.3.0, domelementtype 3.0.0, domhandler 5.0.3, domhandler 6.0.1, domutils 4.1.2, entities 4.5.0, entities 8.1.0, entities 9.0.0
 git://github.com/fb55/domelementtype
 git://github.com/fb55/domhandler
 git://github.com/fb55/domutils
@@ -9136,36 +9207,6 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-emoji-regex-xs 1.0.0, regex 5.1.1, regex-recursion 5.1.1, regex-utilities 2.3.0
-git+https://github.com/slevithan/emoji-regex-xs
-git+https://github.com/slevithan/regex
-git+https://github.com/slevithan/regex-recursion
-git+https://github.com/slevithan/regex-utilities
-==============================================================================
-
-MIT License
-
-Copyright (c) 2024 Steven Levithan
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-==============================================================================
 encodeurl 2.0.0
 https://github.com/pillarjs/encodeurl
 ==============================================================================
@@ -9315,17 +9356,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-es-toolkit 1.46.1
+es-toolkit 1.53.2
 https://github.com/toss/es-toolkit
 ==============================================================================
 
 MIT License
 
-Copyright (c) 2024 Viva Republica, Inc
-
-Copyright OpenJS Foundation and other contributors
-
-Parts of the test suite and compatibility layer in `es-toolkit/compat` are derived from Lodash (https://github.com/lodash/lodash) by the OpenJS Foundation (https://openjsf.org/) and Underscore.js by Jeremy Ashkenas, DocumentCloud and Investigative Reporters & Editors (http://underscorejs.org/)
+Copyright (c) 2024 Viva Republica, Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9344,6 +9381,48 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--- NOTICE ---
+
+es-toolkit
+
+Parts of the test suite and compatibility layer in es-toolkit/compat are
+derived from Lodash (https://github.com/lodash/lodash).
+
+Lodash copyright notice and MIT permission notice:
+
+Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
+
+Based on Underscore.js, copyright Jeremy Ashkenas,
+DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
+
+This software consists of voluntary contributions made by many
+individuals. For exact contribution history, see the revision history
+available at https://github.com/lodash/lodash
+
+The following license applies to all parts of this software except as
+documented below:
+
+====
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 escape-html 1.0.3
@@ -9926,6 +10005,33 @@ https://github.com/node-fetch/fetch-blob
 MIT License
 
 Copyright (c) 2019 David Frank
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+fflate 0.8.3
+https://github.com/101arrowz/fflate
+==============================================================================
+
+MIT License
+
+Copyright (c) 2026 Arjun Barrett
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -10758,34 +10864,6 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ==============================================================================
-hast-util-from-html 2.0.3
-https://github.com/syntax-tree/hast-util-from-html
-==============================================================================
-
-(The MIT License)
-
-Copyright (c) 2022 Titus Wormer <tituswormer@gmail.com>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-==============================================================================
 hast-util-from-html-isomorphic 2.0.0
 https://github.com/syntax-tree/hast-util-from-html-isomorphic
 ==============================================================================
@@ -10996,7 +11074,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-htmlparser2 10.1.0
+htmlparser2 11.0.0
 git://github.com/fb55/htmlparser2
 ==============================================================================
 
@@ -14381,35 +14459,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-oniguruma-to-es 2.3.0, regex 6.1.0, regex-recursion 6.0.2
-git+https://github.com/slevithan/oniguruma-to-es
-git+https://github.com/slevithan/regex
-git+https://github.com/slevithan/regex-recursion
-==============================================================================
-
-MIT License
-
-Copyright (c) 2025 Steven Levithan
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-==============================================================================
 oniguruma-to-es 4.3.6
 git+https://github.com/slevithan/oniguruma-to-es
 ==============================================================================
@@ -14773,7 +14822,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ==============================================================================
-papaparse 5.5.4
+papaparse 5.7.2
 git+https://github.com/mholt/PapaParse
 ==============================================================================
 
@@ -14847,7 +14896,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-parse5 7.3.0
+parse5 8.1.1
 git://github.com/inikulin/parse5
 ==============================================================================
 
@@ -16377,6 +16426,61 @@ git+https://github.com/pinojs/real-require
 The MIT License (MIT)
 
 Copyright (c) 2021 Paolo Insogna and the real-require contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+regex 6.1.0, regex-recursion 6.0.2
+git+https://github.com/slevithan/regex
+git+https://github.com/slevithan/regex-recursion
+==============================================================================
+
+MIT License
+
+Copyright (c) 2025 Steven Levithan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+regex-utilities 2.3.0
+git+https://github.com/slevithan/regex-utilities
+==============================================================================
+
+MIT License
+
+Copyright (c) 2024 Steven Levithan
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -18311,6 +18415,25 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
+tldts 6.1.86, tldts-core 6.1.86
+git+ssh://git@github.com/remusao/tldts
+==============================================================================
+
+Copyright (c) 2017 Thomas Parisot, 2018 Rémi Berson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+==============================================================================
 to-buffer 1.2.2
 https://github.com/browserify/to-buffer
 ==============================================================================
@@ -19196,9 +19319,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ==============================================================================
-yauzl 2.10.0, yauzl 3.4.0
+yauzl 2.10.0, yauzl 3.4.0, yazl 3.3.1
 https://github.com/thejoshwolfe/yauzl
 git+https://github.com/thejoshwolfe/yauzl
+git+https://github.com/thejoshwolfe/yazl
 ==============================================================================
 
 The MIT License (MIT)
