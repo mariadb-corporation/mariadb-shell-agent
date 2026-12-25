@@ -69,11 +69,16 @@ const ENV_ALIASES_FILE = 'packages/cli/src/mariadb-env-aliases.ts';
 /** MARIADB_SHELL_AGENT_<X> for every QWEN_<X> and QWEN_CODE_<X> variable the shipped code reads. */
 function envAliases() {
   const names = new Set();
-  const re = /(?:process\.env|\benv)(?:\[['"]|\.)(QWEN_[A-Z0-9_]+)/g;
+  const re =
+    /(?:(?:process\.env|\benv)(?:\[['"]|\.)|isEnvTruthy\(['"])(QWEN_[A-Z0-9_]+)/g;
   for (const file of trackedFiles([
     'packages/cli/src',
     'packages/core/src',
     'packages/acp-bridge/src',
+    'packages/acp-protocol/src',
+    'packages/sdk-protocol/src',
+    'packages/serve/src',
+    'packages/settings/src',
     'packages/vscode-ide-companion/src',
   ])) {
     if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
