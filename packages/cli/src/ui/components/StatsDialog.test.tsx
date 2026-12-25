@@ -2,6 +2,7 @@
 /**
  * @license
  * Copyright 2025 Qwen
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -16,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   getLiveMetrics: vi.fn(),
   getRunStartTime: vi.fn(),
   stats: {} as ReturnType<typeof useSessionStats>,
+  config: { getProjectRoot: () => '/project' } as {
+    getProjectRoot: () => string;
+    storage?: { getProjectRoot?: () => string };
+  },
 }));
 
 vi.mock('@qwen-code/qwen-code-core/telemetry/uiTelemetry.js', () => ({
@@ -40,7 +45,7 @@ vi.mock('../contexts/SessionContext.js', () => ({
   useSessionStats: () => mocks.stats,
 }));
 vi.mock('../contexts/ConfigContext.js', () => ({
-  useConfig: () => ({ getProjectRoot: () => '/project' }),
+  useConfig: () => mocks.config,
 }));
 
 import { buildCurrentSessionRecord, StatsDialog } from './StatsDialog.js';
@@ -140,6 +145,7 @@ describe('StatsDialog data loading', () => {
     mocks.getLiveMetrics.mockReturnValue(metrics(1, 7));
     mocks.getRunStartTime.mockReturnValue(new Date(2_000));
     mocks.load.mockImplementation(() => new Promise(() => {}));
+    mocks.config = { getProjectRoot: () => '/project' };
   });
 
   it('loads the live run, not replayed display metrics or session time', async () => {
@@ -158,6 +164,27 @@ describe('StatsDialog data loading', () => {
         }),
         'resumed',
         '/project',
+      );
+    } finally {
+      unmount();
+    }
+  });
+
+  it('uses the owning storage project root over a worktree target dir', async () => {
+    mocks.config = {
+      getProjectRoot: () =>
+        '/repo/.mariadb-shell-agent/worktrees/bold-owl-123456',
+      storage: { getProjectRoot: () => '/repo' },
+    };
+    const { unmount } = renderHook(() => StatsDialog({ onClose: () => {} }));
+    try {
+      await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
+
+      expect(mocks.load).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ project: '/repo' }),
+        'resumed',
+        '/repo',
       );
     } finally {
       unmount();

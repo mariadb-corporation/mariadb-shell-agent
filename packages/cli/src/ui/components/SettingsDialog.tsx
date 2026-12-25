@@ -34,6 +34,7 @@ import {
 import { getDisplayValue } from '../utils/settings-display-value.js';
 import {
   isAutoLanguage,
+  persistWorkspaceOutputLanguage,
   writeOutputLanguageAndRegisterPath,
 } from '../../i18n/languageUtils.js';
 import {
@@ -532,6 +533,25 @@ export function SettingsDialog({
       }
     }
 
+    const projectOutput =
+      key === 'general.outputLanguage' &&
+      selectedScope === SettingScope.Workspace;
+    if (projectOutput) {
+      try {
+        persistWorkspaceOutputLanguage(
+          config?.getTargetDir() ?? process.cwd(),
+          parsed,
+          () =>
+            settings.setValue(selectedScope, key, parsed, undefined, {
+              throwOnWriteFailure: true,
+            }),
+        );
+      } catch (error) {
+        debugLogger.error('Failed to save workspace output language:', error);
+        return;
+      }
+    }
+
     // Update pending
     setPendingSettings((prev) =>
       parsed === undefined
@@ -582,16 +602,16 @@ export function SettingsDialog({
         parsed === undefined
           ? ({} as Settings)
           : setPendingSettingValueAny(key, parsed, {} as Settings);
-      saveModifiedSettings(
-        immediateSettings,
-        immediateSettingsObject,
-        settings,
-        selectedScope,
-      );
-
-      // Update output language rule file immediately (no restart needed for LLM effect)
-      if (key === 'general.outputLanguage' && typeof parsed === 'string') {
-        writeOutputLanguageAndRegisterPath(parsed, config);
+      if (!projectOutput) {
+        saveModifiedSettings(
+          immediateSettings,
+          immediateSettingsObject,
+          settings,
+          selectedScope,
+        );
+        if (key === 'general.outputLanguage' && typeof parsed === 'string') {
+          writeOutputLanguageAndRegisterPath(parsed, config);
+        }
       }
 
       // Mark as needing restart and show prompt

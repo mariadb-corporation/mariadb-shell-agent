@@ -7,7 +7,7 @@
 
 import type {
   AgentSideConnection,
-  FileSystemCapability,
+  FileSystemCapabilities,
   ReadTextFileRequest,
   WriteTextFileResponse,
 } from '@agentclientprotocol/sdk';
@@ -18,11 +18,9 @@ import type {
   FileSystemService,
   ReadTextFileResponse,
 } from '@qwen-code/qwen-code-core';
-import {
-  createDebugLogger,
-  getErrorMessage,
-  isSubpath,
-} from '@qwen-code/qwen-code-core';
+import { createDebugLogger } from '@qwen-code/qwen-code-core/utils/debugLogger.js';
+import { getErrorMessage } from '@qwen-code/qwen-code-core/utils/errors.js';
+import { isSubpath } from '@qwen-code/qwen-code-core/utils/paths.js';
 import {
   STAGED_WRITE_MAX_BYTES,
   STAGED_WRITE_META_KEY,
@@ -154,7 +152,7 @@ export class AcpFileSystemService implements FileSystemService {
   constructor(
     private readonly connection: AgentSideConnection,
     private readonly sessionId: string,
-    private readonly capabilities: FileSystemCapability,
+    private readonly capabilities: FileSystemCapabilities,
     private readonly fallback: FileSystemService,
     private readonly options: AcpFileSystemServiceOptions = {},
   ) {}
@@ -172,9 +170,10 @@ export class AcpFileSystemService implements FileSystemService {
     // read the retry as a live backstop for daemon reads.
     let response: ReadTextFileResponse;
     try {
-      response = await this.connection.readTextFile(
+      const result = await this.connection.readTextFile(
         toAcpReadTextFileRequest(params, this.sessionId),
       );
+      response = { ...result, _meta: result._meta ?? undefined };
     } catch (error) {
       const errorCode = getErrorCode(error);
 

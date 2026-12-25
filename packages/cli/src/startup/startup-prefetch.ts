@@ -5,12 +5,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
-  createDebugLogger,
-  IdeClient,
-  initializeTelemetry,
-  type Config,
-} from '@qwen-code/qwen-code-core';
+import type { Config } from '@qwen-code/qwen-code-core';
+import { IdeClient } from '@qwen-code/qwen-code-core/ide/ide-client.js';
+import { initializeTelemetry } from '@qwen-code/qwen-code-core/telemetry/sdk.js';
+import { createDebugLogger } from '@qwen-code/qwen-code-core/utils/debugLogger.js';
 import type { LoadedSettings } from '../config/settings.js';
 import { preconnectApi } from '../utils/apiPreconnect.js';
 import { AppEvent, appEvents } from '../utils/events.js';
@@ -108,8 +106,10 @@ function runDeferredTask(name: string, task: () => Promise<void> | void): void {
  * invokes this cleanup again to avoid leaving an active IDE connection behind a
  * stale startup failure state.
  */
-async function disconnectIdeAfterDeferredTimeout(): Promise<void> {
-  const ideClient = await IdeClient.getInstance();
+async function disconnectIdeAfterDeferredTimeout(
+  sandboxed: boolean,
+): Promise<void> {
+  const ideClient = await IdeClient.getInstance({ sandboxed });
   await ideClient.disconnect();
 }
 
@@ -255,11 +255,12 @@ export function startPostRenderPrefetches(
       });
       try {
         const { connectIdeForStartup } = await import('../core/initializer.js');
+        const sandboxed = Boolean(config.getShellExecutionSandbox?.());
         await withTimeout(
           connectIdeForStartup(config),
           'ide_connect',
           DEFERRED_IDE_CONNECT_TIMEOUT_MS,
-          disconnectIdeAfterDeferredTimeout,
+          () => disconnectIdeAfterDeferredTimeout(sandboxed),
         );
         appEvents.emit(AppEvent.StartupIdeConnectionStatusChanged, {
           state: 'connected',

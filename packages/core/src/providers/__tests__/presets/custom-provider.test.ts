@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -14,6 +15,13 @@ import {
 } from '../../presets/custom-provider.js';
 
 describe('generateCustomEnvKey', () => {
+  it('preserves the hash and leaves room for the purpose on long endpoints', () => {
+    const base = 'https://example.org/' + 'x'.repeat(150);
+    const key = generateCustomEnvKey(AuthType.USE_OPENAI, base);
+    expect(key + '_AUXILIARY').toHaveLength(128);
+    expect(key).toMatch(/_[A-F0-9]{12}$/);
+    expect(generateCustomEnvKey(AuthType.USE_OPENAI, base + '2')).not.toBe(key);
+  });
   it('produces a deterministic URL-based key with a stable hash suffix', () => {
     const key1 = generateCustomEnvKey(
       AuthType.USE_OPENAI,
@@ -105,6 +113,12 @@ describe('customProvider', () => {
       AuthType.USE_ANTHROPIC,
       AuthType.USE_GEMINI,
     ]);
+  });
+
+  it('links the model providers documentation', () => {
+    expect(customProvider.documentationUrl).toBe(
+      'https://qwenlm.github.invalid/qwen-code-docs/en/users/configuration/model-providers/',
+    );
   });
 
   it('builds an OpenAI Responses install plan', () => {

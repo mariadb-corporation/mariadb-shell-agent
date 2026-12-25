@@ -16,8 +16,8 @@ import type {
 import {
   Config,
   deriveWorktreeConfig,
-  Storage,
-} from '@qwen-code/qwen-code-core';
+} from '@qwen-code/qwen-code-core/config/config.js';
+import { Storage } from '@qwen-code/qwen-code-core/config/storage.js';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { loadCliConfig, type CliArgs } from './config.js';
@@ -44,18 +44,6 @@ const TEST_CONTENT_GENERATOR_CONFIG: ContentGeneratorConfig = {
   model: 'test-model',
   userAgent: 'test-agent',
 };
-
-// Mock file discovery service and tool registry
-vi.mock('@qwen-code/qwen-code-core', async () => {
-  const actual = await vi.importActual('@qwen-code/qwen-code-core');
-  return {
-    ...actual,
-    FileDiscoveryService: vi.fn().mockImplementation(() => ({
-      initialize: vi.fn(),
-    })),
-    createToolRegistry: vi.fn().mockResolvedValue({}),
-  };
-});
 
 describe('Configuration Integration Tests', () => {
   let tempDir: string;

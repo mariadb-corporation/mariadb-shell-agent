@@ -137,7 +137,6 @@ const {
   // `vscode.env.remoteName` is undefined in a local window and a string
   // ('ssh-remote', 'dev-container', 'wsl', ...) in a remote one.
   mockEnvRemoteName: { current: undefined as string | undefined },
-  // `vscode.env.uiKind`: 1 (Desktop) or 2 (Web, a browser-based host).
   mockEnvUiKind: { current: 1 },
   mockAsExternalUri: vi.fn(),
   mockProbePreAuthHostGateRejection: vi.fn<
@@ -233,6 +232,10 @@ vi.mock('vscode', () => ({
     Development: 2,
     Test: 3,
   },
+  UIKind: {
+    Desktop: 1,
+    Web: 2,
+  },
   ConfigurationTarget: {
     Global: 'global',
   },
@@ -243,7 +246,6 @@ vi.mock('vscode', () => ({
     file: vi.fn((filePath: string) => ({ fsPath: filePath })),
     parse: vi.fn((value: string) => ({ toString: () => value })),
   },
-  UIKind: { Desktop: 1, Web: 2 },
   env: {
     get remoteName() {
       return mockEnvRemoteName.current;
@@ -3421,25 +3423,6 @@ describe('WebViewProvider web-shell daemon bootstrap', () => {
     expect(mockAsExternalUri).not.toHaveBeenCalled();
   });
 
-  it('bridges daemon requests through the extension host in a browser-based host', async () => {
-    // Theia, code-server, VS Code for the Web: the webview runs in the user's
-    // browser, cannot reach this machine's loopback, and has no port forwarding.
-    mockEnvUiKind.current = 2;
-    mockEnvRemoteName.current = 'theia';
-    const setup = await setupAttachedProvider({
-      captureMessageHandler: true,
-      context: createSharedContext(),
-    });
-
-    await setup.messageHandler?.({ type: 'webShellReady' });
-
-    const [bootstrap] = bootstrapPayloads(setup.postMessage);
-    expect(bootstrap?.baseUrl).toBe('http://127.0.0.1:4101');
-    expect(bootstrap?.daemonBridge).toBe(true);
-    expect(mockAsExternalUri).not.toHaveBeenCalled();
-    expect(mockProbePreAuthHostGateRejection).not.toHaveBeenCalled();
-  });
-
   it('re-resolves the tunnel on every bootstrap instead of caching it', async () => {
     mockEnvRemoteName.current = 'dev-container';
     mockAsExternalUri
@@ -3516,58 +3499,76 @@ describe('WebViewProvider web-shell daemon bootstrap', () => {
     expect(errors).toHaveLength(0);
   });
 
-  it('refuses a resolution that is not a forwarded loopback address', async () => {
-    // A browser-based remote resolves to a relay origin. The bootstrap payload
-    // carries the daemon's bearer token, so it must not be handed to a webview
-    // pointed at a third-party host.
-    mockEnvRemoteName.current = 'codespaces';
-    mockAsExternalUri.mockResolvedValue({
-      toString: () => 'https://4101-space.app.github.dev',
-    });
-    const setup = await setupAttachedProvider({
-      captureMessageHandler: true,
-      context: createSharedContext(),
-    });
-
-    await setup.messageHandler?.({ type: 'webShellReady' });
-
-    expect(bootstrapPayloads(setup.postMessage)).toHaveLength(0);
-    const errors = setup.postMessage.mock.calls
-      .map(
-        ([message]) =>
-          message as { type?: string; data?: { message?: string } },
-      )
-      .filter((message) => message.type === 'webShellBootstrapError');
-    expect(errors).toHaveLength(1);
-    expect(errors[0]?.data?.message).toContain(
-      'not a forwarded loopback address',
-    );
-  });
-
-  it('refuses an IPv6 loopback that the webview CSP cannot express', async () => {
-    mockEnvRemoteName.current = 'ssh-remote';
-    mockAsExternalUri.mockResolvedValue({
-      toString: () => 'http://[::1]:52100',
-    });
-    const setup = await setupAttachedProvider({
-      captureMessageHandler: true,
-      context: createSharedContext(),
-    });
-
-    await setup.messageHandler?.({ type: 'webShellReady' });
-
-    expect(bootstrapPayloads(setup.postMessage)).toHaveLength(0);
-    const errors = setup.postMessage.mock.calls
-      .map(
-        ([message]) =>
-          message as { type?: string; data?: { message?: string } },
-      )
-      .filter((message) => message.type === 'webShellBootstrapError');
-    expect(errors).toHaveLength(1);
-    expect(errors[0]?.data?.message).toContain(
-      'cannot connect to an IPv6 literal',
-    );
-  });
+  it.each([
+    ['UIKind.Web (code-server)', 2, undefined, undefined],
+    ['relay origin', 1, 'codespaces', 'https://4101-space.app.github.dev'],
+    ['empty resolution', 1, 'code-server', ''],
+    ['relative proxy path', 1, 'code-server', './proxy/4101'],
+    ['IPv6 literal', 1, 'ssh-remote', 'http://[::1]:52100'],
+  ])(
+    'routes through extension-host proxy for %s without exposing token',
+    async (_label, uiKind, remoteName, resolvedUrl) => {
+      mockEnvUiKind.current = uiKind;
+      mockEnvRemoteName.current = remoteName;
+      if (resolvedUrl !== undefined) {
+        mockAsExternalUri.mockResolvedValue({ toString: () => resolvedUrl });
+      }
+      const fetchSpy =
+        uiKind === 2
+          ? vi
+              .spyOn(globalThis, 'fetch')
+              .mockResolvedValueOnce(
+                new Response('{"status":"ok"}', { status: 200 }),
+              )
+          : undefined;
+      try {
+        const setup = await setupAttachedProvider({
+          captureMessageHandler: true,
+          context: createSharedContext(),
+        });
+        await setup.messageHandler?.({ type: 'webShellReady' });
+        if (uiKind === 2) {
+          expect(mockAsExternalUri).not.toHaveBeenCalled();
+        }
+        expect(mockProbePreAuthHostGateRejection).not.toHaveBeenCalled();
+        const [bootstrap] = bootstrapPayloads(setup.postMessage);
+        expect(bootstrap?.baseUrl).toBe('http://qwen-daemon.invalid');
+        expect(bootstrap?.daemonTransport).toBe('host-proxy');
+        expect(bootstrap?.token).toBeUndefined();
+        expect(setup.postMessage).not.toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'webShellBootstrapError' }),
+        );
+        if (fetchSpy) {
+          const send = (requestId: string) =>
+            setup.messageHandler?.({
+              type: 'daemonProxyRequest',
+              data: {
+                requestId,
+                method: 'GET',
+                url: 'http://qwen-daemon.invalid/health',
+              },
+            });
+          await send('req-1');
+          await vi.waitFor(() =>
+            expect(setup.postMessage).toHaveBeenCalledWith(
+              expect.objectContaining({ type: 'daemonProxyResponse' }),
+            ),
+          );
+          const authHeader = (
+            fetchSpy.mock.calls[0]?.[1]?.headers as Headers
+          ).get('authorization');
+          expect(authHeader).toBe('Bearer token-1');
+          daemonMocks.instances[0].exitListeners.forEach((fn) => fn());
+          await send('req-2');
+          expect(setup.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'daemonProxyError' }),
+          );
+        }
+      } finally {
+        fetchSpy?.mockRestore();
+      }
+    },
+  );
 });
 
 describe('WebViewProvider web-shell permission bridge', () => {

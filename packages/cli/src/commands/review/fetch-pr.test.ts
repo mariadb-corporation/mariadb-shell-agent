@@ -339,7 +339,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   };
 });
 
-vi.mock('../../utils/stdioHelpers.js', () => ({
+vi.mock('@qwen-code/serve/support/utils/stdioHelpers.js', () => ({
   writeStdoutLine: vi.fn(),
   writeStderrLine: producerMocks.writeStderrLine,
   // The settings fallback announces through the SAFE writer; this mock is a
@@ -382,11 +382,12 @@ vi.mock('./lib/gh.js', async (importOriginal) => {
     ...actual,
     ensureAuthenticated: vi.fn(),
     gh: producerMocks.gh,
+    ghApi: vi.fn(() => null),
     setGhHost: vi.fn(),
   };
 });
 
-vi.mock('./lib/git.js', () => ({
+vi.mock('@qwen-code/serve/support/commands/review/lib/git.js', () => ({
   git: producerMocks.git,
   gitOpt: producerMocks.gitOpt,
   gitProbe: (...args: string[]) => producerMocks.gitExit(...args),
@@ -4929,7 +4930,9 @@ describe('fetch-pr --resume', () => {
   }
 
   async function stdoutJsonLines(): Promise<Array<Record<string, unknown>>> {
-    const { writeStdoutLine } = await import('../../utils/stdioHelpers.js');
+    const { writeStdoutLine } = await import(
+      '@qwen-code/serve/support/utils/stdioHelpers.js'
+    );
     return vi
       .mocked(writeStdoutLine)
       .mock.calls.map((c) => String(c[0]))
@@ -5819,7 +5822,9 @@ describe('fetch-pr --resume bookkeeping is counted, not merely called', () => {
       restarts: [],
     });
     await run();
-    const { writeStdoutLine } = await import('../../utils/stdioHelpers.js');
+    const { writeStdoutLine } = await import(
+      '@qwen-code/serve/support/utils/stdioHelpers.js'
+    );
     const lines = vi
       .mocked(writeStdoutLine)
       .mock.calls.map((c) => String(c[0]))
@@ -5838,7 +5843,9 @@ describe('fetch-pr --resume bookkeeping is counted, not merely called', () => {
       restarts: [],
     });
     await run();
-    const { writeStdoutLine } = await import('../../utils/stdioHelpers.js');
+    const { writeStdoutLine } = await import(
+      '@qwen-code/serve/support/utils/stdioHelpers.js'
+    );
     const line = JSON.parse(
       vi
         .mocked(writeStdoutLine)
@@ -5954,7 +5961,9 @@ describe('fetch-pr --resume bookkeeping is counted, not merely called', () => {
       expect(vi.mocked(clearBudgetStop)).not.toHaveBeenCalled();
       expect(actualDeadline.readBudgetStop(OUT)).not.toBeNull();
 
-      const { writeStdoutLine } = await import('../../utils/stdioHelpers.js');
+      const { writeStdoutLine } = await import(
+        '@qwen-code/serve/support/utils/stdioHelpers.js'
+      );
       const lines = vi
         .mocked(writeStdoutLine)
         .mock.calls.map((c) => String(c[0]))

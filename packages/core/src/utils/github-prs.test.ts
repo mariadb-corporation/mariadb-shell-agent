@@ -271,8 +271,8 @@ describe('parseGhPrList', () => {
 
   it('maps the gh state field to merged/closed, falling back to isDraft', () => {
     const result = parse(
-      ghPrEntry({ number: 1, state: 'MERGED' }),
-      ghPrEntry({ number: 2, state: 'CLOSED' }),
+      ghPrEntry({ number: 1, state: 'MERGED', isDraft: true }),
+      ghPrEntry({ number: 2, state: 'CLOSED', isDraft: true }),
       ghPrEntry({ number: 3, state: 'OPEN' }),
       ghPrEntry({ number: 4, state: 'OPEN', isDraft: true }),
     );
@@ -392,7 +392,7 @@ describe('fetchGitHubPullRequests', () => {
         '--limit',
         '500',
         '--json',
-        'number,url,headRefName,state',
+        'number,url,headRefName,baseRefName,state',
       ],
       expect.objectContaining({ cwd: dir }),
       expect.any(Function),
@@ -516,7 +516,7 @@ describe('aggregateChecks', () => {
       ],
       'pending',
     ],
-    [[{ __typename: 'CheckRun', conclusion: 'ACTION_REQUIRED' }], 'failing'],
+    [[{ __typename: 'CheckRun', conclusion: 'ACTION_REQUIRED' }], 'pending'],
     [[{ __typename: 'CheckRun', conclusion: 'STARTUP_FAILURE' }], 'failing'],
     [
       [
@@ -1267,6 +1267,7 @@ describe('parseGhPrView', () => {
       checks: 'passing',
       failingChecks: [],
       pendingChecks: [],
+      checkEntries: [{ name: 'lint', status: 'success' }],
     });
   });
 
@@ -1324,14 +1325,10 @@ describe('parseGhPrView', () => {
       ],
     });
     expect(view.checks).toBe('failing');
-    expect(view.failingChecks).toEqual([
-      'zeta',
-      'ci/legacy',
-      'Nightly / zeta',
-      'alpha',
-    ]);
+    expect(view.failingChecks).toEqual(['zeta', 'ci/legacy', 'alpha']);
+    expect(view.awaitingApprovalChecks).toEqual(['Nightly / zeta']);
     // Nameless failures still count towards failingChecksTotal even when unnamed.
-    expect(view.failingChecksTotal).toBe(7);
+    expect(view.failingChecksTotal).toBe(6);
     expect(view.pendingChecks).toEqual(['e2e']);
 
     // Nameless failures alone still fail the head, with nothing to name, and
@@ -1620,7 +1617,7 @@ describe('fetchGitHubPullRequestView', () => {
         'view',
         url,
         '--json',
-        'url,title,headRefOid,mergeable,mergeStateStatus,isDraft,reviewDecision,state,statusCheckRollup',
+        'url,title,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,reviewDecision,state,statusCheckRollup',
       ],
       expect.objectContaining({
         cwd: tmp.dir,
@@ -1659,7 +1656,7 @@ describe('fetchGitHubPullRequestView', () => {
       'view',
       expected,
       '--json',
-      'url,title,headRefOid,mergeable,mergeStateStatus,isDraft,reviewDecision,state,statusCheckRollup',
+      'url,title,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,reviewDecision,state,statusCheckRollup',
     ]);
   });
 
@@ -1954,7 +1951,7 @@ describe('fetchGitHubPullRequestFiles', () => {
         'view',
         '7',
         '--json',
-        'files,additions,deletions,headRefOid,changedFiles',
+        'files,additions,deletions,headRefOid,changedFiles,id,url',
         '--repo',
         'o/r',
       ],
@@ -1999,7 +1996,7 @@ describe('fetchGitHubPullRequestFiles', () => {
         'view',
         '7',
         '--json',
-        'files,additions,deletions,headRefOid,changedFiles',
+        'files,additions,deletions,headRefOid,changedFiles,id,url',
       ],
     );
     const result = await fetchGitHubPullRequestFiles(repo, 7);
@@ -2021,7 +2018,7 @@ describe('fetchGitHubPullRequestFiles', () => {
       'view',
       '7',
       '--json',
-      'files,additions,deletions,headRefOid,changedFiles',
+      'files,additions,deletions,headRefOid,changedFiles,id,url',
       '--repo',
       'other/repo',
     ]);
@@ -2041,7 +2038,7 @@ describe('fetchGitHubPullRequestFiles', () => {
       'view',
       '7',
       '--json',
-      'files,additions,deletions,headRefOid,changedFiles',
+      'files,additions,deletions,headRefOid,changedFiles,id,url',
       '--repo',
       'ghe.corp/other/repo',
     ]);
@@ -2061,7 +2058,7 @@ describe('fetchGitHubPullRequestFiles', () => {
       'view',
       '7',
       '--json',
-      'files,additions,deletions,headRefOid,changedFiles',
+      'files,additions,deletions,headRefOid,changedFiles,id,url',
       '--repo',
       'ghe.corp:8443/other/repo',
     ]);
@@ -2385,6 +2382,23 @@ describe('createGitHubPullRequest', () => {
     expect(seenEnv?.['GIT_ASKPASS']).toBe('/tmp/askpass');
     expect(seenEnv?.['SSH_ASKPASS']).toBe('/tmp/ssh-askpass');
     expect(seenEnv).not.toHaveProperty('GIT_DIR');
+  });
+
+  it('appends --draft only when draft is explicitly true', async () => {
+    const dir = tmp.repo();
+    const seenArgs: string[][] = [];
+    mockExec((cb, args) => {
+      seenArgs.push(args as string[]);
+      cb(null, 'https://github.com/o/r/pull/88\n', '');
+    });
+
+    await createGitHubPullRequest(dir, { title: 'Draft PR', draft: true });
+    await createGitHubPullRequest(dir, { title: 'Ready PR', draft: false });
+    await createGitHubPullRequest(dir, { title: 'Default PR' });
+
+    expect(seenArgs[0]).toContain('--draft');
+    expect(seenArgs[1]).not.toContain('--draft');
+    expect(seenArgs[2]).not.toContain('--draft');
   });
 });
 
@@ -3194,6 +3208,7 @@ describe('GitHub PR comment activity', () => {
       id: 'review-body-latest',
       createdAt: '2026-12-01T11:00:00Z',
       author: 'lead',
+      excerpt: 'Needs another pass',
     });
 
     const emptyReviewWithInline = parseGhPrCommentActivity(
@@ -3219,6 +3234,36 @@ describe('GitHub PR comment activity', () => {
       createdAt: '2026-12-01T11:45:00Z',
       author: 'dev',
     });
+  });
+
+  it('maps reviewDecision and preserves an explicit null decision', () => {
+    const withDecision = (reviewDecision: unknown) =>
+      parseGhPrCommentActivity(
+        JSON.stringify({
+          data: {
+            repository: {
+              pullRequest: {
+                reviewDecision,
+                comments: { nodes: [] },
+                reviews: { nodes: [] },
+              },
+            },
+          },
+        }),
+      );
+
+    expect(withDecision('CHANGES_REQUESTED')).toEqual({
+      reviewDecision: 'changes_requested',
+    });
+    expect(withDecision('APPROVED')).toEqual({ reviewDecision: 'approved' });
+    expect(withDecision('REVIEW_REQUIRED')).toEqual({
+      reviewDecision: 'review_required',
+    });
+    expect(withDecision(null)).toEqual({ reviewDecision: null });
+    expect(withDecision('UNKNOWN_VALUE')).toEqual({ reviewDecision: null });
+    expect(parseGhPrCommentActivity(JSON.stringify(envelope([], [])))).toEqual(
+      {},
+    );
   });
 
   it('ignores pending reviews, empty approvals, and malformed nodes', () => {
@@ -3313,6 +3358,13 @@ describe('GitHub PR comment activity', () => {
         createdAt: '2026-12-01T08:00:00Z',
         author: 'octocat',
       },
+      recentComments: [
+        {
+          id: 'conversation',
+          createdAt: '2026-12-01T08:00:00Z',
+          author: 'octocat',
+        },
+      ],
     });
     const args = mockExecFile.mock.calls[0]?.[1] as string[];
     const spawnOpts = mockExecFile.mock.calls[0]?.[2] as
@@ -3353,9 +3405,20 @@ describe('GitHub PR comment activity', () => {
     // Pin bounded GraphQL page sizes so reviews/comments cannot regress to 100x100
     // while reviewThreads stays bounded at last: 100 with first: 1 review-state probe.
     const queryArg = args.find((a) => a.startsWith('query=')) ?? '';
-    expect(queryArg).toContain('comments(last: 1)');
+    expect(queryArg).toContain('reviewDecision');
+    expect(queryArg).toContain('comments(last: 15)');
+    // Anchor updatedAt to the conversation-comment connection: the parser reads
+    // it first and only falls back to createdAt, so moving it to the review
+    // comments(last: 10) node list must fail this pin (a whole-string substring
+    // check would be satisfied by either connection).
+    expect(queryArg).toMatch(
+      /comments\(last: 15\)\s*\{\s*nodes \{ id createdAt updatedAt body author \{ login \} \}/,
+    );
     expect(queryArg).toContain('reviews(last: 20)');
     expect(queryArg).toContain('comments(last: 10)');
+    expect(queryArg).toMatch(
+      /comments\(last: 10\)\s*\{\s*nodes \{ id createdAt body author \{ login \} \}/,
+    );
     expect(queryArg).toContain('reviewThreads(last: 100)');
     expect(queryArg).toContain('pageInfo { hasPreviousPage }');
     expect(queryArg).toContain('isResolved');
@@ -3382,6 +3445,7 @@ describe('GitHub PR comment activity', () => {
       ),
     ).toEqual({
       latestComment: { id: 'good', createdAt: '2026-12-01T09:00:00Z' },
+      recentComments: [{ id: 'good', createdAt: '2026-12-01T09:00:00Z' }],
     });
   });
 
@@ -3538,14 +3602,15 @@ describe('GitHub PR comment activity', () => {
       ),
     ).toEqual({ unresolvedReviewThreads: 3 });
 
-    // All resolved explicitly reports 0 (clears persisted counts upstream).
-    expect(
-      parseGhPrCommentActivity(
-        withThreads([{ isResolved: true }, { isResolved: true }], true),
-      ),
-    ).toEqual({ unresolvedReviewThreads: 0 });
-
-    // Truncation flag is set only when unresolved > 0 and earlier pages exist.
+    const resolved = [{ isResolved: true }, { isResolved: true }];
+    expect(parseGhPrCommentActivity(withThreads(resolved))).toEqual({
+      unresolvedReviewThreads: 0,
+    });
+    expect(parseGhPrCommentActivity(withThreads(resolved, true))).toEqual({
+      unresolvedReviewThreads: 0,
+      unresolvedReviewThreadsTruncated: true,
+      reviewThreadsHasPreviousPage: true,
+    });
     expect(
       parseGhPrCommentActivity(
         withThreads([{ isResolved: false }, { isResolved: true }], true),
@@ -3553,6 +3618,7 @@ describe('GitHub PR comment activity', () => {
     ).toEqual({
       unresolvedReviewThreads: 1,
       unresolvedReviewThreadsTruncated: true,
+      reviewThreadsHasPreviousPage: true,
     });
   });
 });

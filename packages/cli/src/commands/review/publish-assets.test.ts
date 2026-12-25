@@ -42,7 +42,7 @@ const setGhHostMock = vi.hoisted(() => vi.fn((_h: string) => {}));
 
 const stderrSpy = vi.hoisted(() => vi.fn((_line: string) => {}));
 const stdoutSpy = vi.hoisted(() => vi.fn((_line: string) => {}));
-vi.mock('../../utils/stdioHelpers.js', () => ({
+vi.mock('@qwen-code/serve/support/utils/stdioHelpers.js', () => ({
   writeStdoutLine: stdoutSpy,
   writeStderrLine: stderrSpy,
 }));
@@ -55,9 +55,11 @@ vi.mock('../../utils/stdioHelpers.js', () => ({
 const reviewSettingsMock = vi.hoisted(() =>
   vi.fn((): Record<string, unknown> => ({})),
 );
-vi.mock('../../config/settings.js', async (importOriginal) => {
+vi.mock('@qwen-code/settings/config/settings.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../config/settings.js')>();
+    await importOriginal<
+      typeof import('@qwen-code/settings/config/settings.js')
+    >();
   return {
     ...actual,
     // The production call carries `{ skipWorkspaceSettings: true }` — the

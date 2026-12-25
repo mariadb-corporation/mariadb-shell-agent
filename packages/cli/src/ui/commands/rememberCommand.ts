@@ -10,6 +10,8 @@ import {
   buildManagedRememberPrompt,
 } from '@qwen-code/qwen-code-core/memory/remember.js';
 import { t } from '../../i18n/index.js';
+import { MessageType } from '../types.js';
+import { getMemoryAdvisoryNotice } from '../utils/memory-advisory.js';
 import type {
   CommandContext,
   SlashCommand,
@@ -43,6 +45,14 @@ export const rememberCommand: SlashCommand = {
         content: t('Config not loaded.'),
       };
     }
+
+    context.ui?.addItem(
+      {
+        type: MessageType.INFO,
+        text: getMemoryAdvisoryNotice(),
+      },
+      Date.now(),
+    );
 
     const useManagedMemory = config?.isManagedMemoryAvailable() ?? false;
 

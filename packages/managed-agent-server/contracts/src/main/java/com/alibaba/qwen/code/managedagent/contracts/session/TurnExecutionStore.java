@@ -1,5 +1,6 @@
 package com.alibaba.qwen.code.managedagent.contracts.session;
 
+import com.alibaba.qwen.code.managedagent.contracts.telemetry.TurnPhaseTimings;
 import com.alibaba.qwen.code.managedagent.model.StoreModels.DispatchTarget;
 import com.alibaba.qwen.code.managedagent.model.StoreModels.HarnessEvent;
 import com.alibaba.qwen.code.managedagent.model.StoreModels.LeasedTurn;
@@ -72,6 +73,13 @@ public interface TurnExecutionStore {
 
     public void releaseTurnLease(String tenantId, String sessionId, String turnId,
             String owner);
+
+    /**
+     * Releases the lease of a Turn that its Harness left between two steps. Its
+     * published output is complete, so the next Harness must not retract it.
+     */
+    public void handOverTurn(String tenantId, String sessionId, String turnId,
+            String owner, String harnessBootId);
 
     /**
      * #14387: durably marks an active Turn whose recovery was refused —
@@ -153,8 +161,8 @@ public interface TurnExecutionStore {
             long lastEventId, Duration leaseDuration);
 
     /**
-     * Where the dispatcher would open an event stream for a Session whose work poller is reached only through its
-     * poll, hands the running or cancelling Turn's live lease to {@code harnessOwner} at the recorded event epoch.
+     * Hands a running or cancelling Turn's live dispatch lease to the pull holder {@code harnessOwner} at the
+     * recorded event epoch so it can push the Turn's events.
      */
     public boolean recordStreamHandOff(String tenantId, String sessionId,
             String turnId, String owner, String eventEpoch, String harnessOwner,
@@ -223,4 +231,12 @@ public interface TurnExecutionStore {
 
     public boolean failRecoveryBlockedTurn(String tenantId, String sessionId,
             String turnId, String owner, String message);
+
+    /**
+     * Merges sanitized Turn phase timings into {@code ma_turn.phase_timings_json} without
+     * altering Turn status, optimistic version, digests, or journal state.
+     */
+    default void mergeTurnPhaseTimings(String tenantId, String sessionId,
+            String turnId, TurnPhaseTimings timings) {
+    }
 }

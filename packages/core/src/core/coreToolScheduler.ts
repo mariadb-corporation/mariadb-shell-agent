@@ -16,6 +16,16 @@ export {
   TOOL_INTERRUPTED_FOR_USER_MESSAGE,
   TOOL_DISCARDED_FOR_USER_MESSAGE,
 } from './tool-interruption.js';
+import {
+  INCOMPLETE_ARGS_RETRY_LOOP_DIRECTIVE,
+  RETRY_LOOP_STOP_DIRECTIVE,
+  TRUNCATION_RETRY_LOOP_DIRECTIVE,
+  VALIDATION_RETRY_LOOP_THRESHOLD,
+} from './retry-loop-directives.js';
+export {
+  INCOMPLETE_ARGS_RETRY_LOOP_DIRECTIVE,
+  TRUNCATION_RETRY_LOOP_DIRECTIVE,
+} from './retry-loop-directives.js';
 
 import {
   attachToolOutputRecovery,
@@ -38,6 +48,7 @@ import {
   runWithHookExecutionOwner,
   type HookExecutionOwner,
 } from '../hooks/hook-execution-context.js';
+import { withHookTerminalSequenceCondition } from '../hooks/hook-terminal-sequence.js';
 
 import {
   isShellResultDisplay,
@@ -75,6 +86,7 @@ import {
   generateToolUseId,
   firePreToolUseHook,
   firePostToolUseHook,
+  postToolUseEndMeta,
   firePostToolUseFailureHook,
   firePostToolBatchHook,
   fireNotificationHook,
@@ -88,8 +100,8 @@ import type {
   PreToolUseHookResult,
 } from './toolHookTriggers.js';
 import {
+  appendHookContexts,
   appendTextToFunctionResponse,
-  appendToolHookContextToParts,
   boundToolHookContext,
 } from './tool-hook-context.js';
 import { HookEventName, NotificationType } from '../hooks/types.js';
@@ -118,7 +130,7 @@ import {
 } from '../telemetry/tool-duration.js';
 import { ToolCallEvent } from '../telemetry/types.js';
 import { InputFormat } from '../output/types.js';
-import { ToolErrorType } from '../tools/tool-error.js';
+import { ToolErrorType, thrownToolErrorType } from '../tools/tool-error.js';
 import {
   DEFERRED_TOOL_CALL_REFUSAL_PREFIX,
   DEFERRED_TOOL_CALL_CANCELLATION_PREFIX,
@@ -143,12 +155,13 @@ import {
   collectAvailableSkillEntries,
   renderAvailableSkillsBlock,
   sessionSkillManager,
+  SKILL_RESTORE_EFFECTS_METADATA,
   SKILLS_ACTIVATED_OPENER,
   type AvailableSkillEntry,
 } from '../tools/skill-utils.js';
 import { escapeSystemReminderTags } from '../utils/xml.js';
 import {
-  promptIdContext,
+  runInToolCallContext,
   todoWorkChainContext,
 } from '../utils/promptIdContext.js';
 import {
@@ -173,18 +186,28 @@ import {
   persistPermissionOutcome,
 } from './permission-helpers.js';
 import {
+  canUsePortableApproval,
   evaluatePermissionFlow,
   getEffectivePermissionForConfirmation,
   getToolApprovalMode,
   needsConfirmation,
   isPlanModeBlocked,
   isAutoEditApproved,
+  type PermissionFlowResult,
 } from './permissionFlow.js';
+import {
+  checkHostInputApproval,
+  checkToolCallPermission,
+  evaluateToolCallInAutoMode,
+  type ToolCallPermission,
+} from './tool-call-permission.js';
+import { resolveInteractionMode } from './prompts.js';
 import {
   claimPreDispatchedToolExecution,
   discardPreDispatchedToolExecution,
   type ClaimedPreDispatchedToolExecution,
 } from '../event-bus/streaming-tool-dispatch.js';
+import { SchedulerTurnTimingAdapter } from './turn-timing-tool-hooks.js';
 import {
   getToolConcurrencyLimit,
   partitionByConcurrencySafety,
@@ -197,6 +220,7 @@ export {
 import {
   decoratePlanModeShellConfirmation,
   evaluatePlanModeShellPolicy,
+  usesPlanShellPolicy,
   validatePlanModeShellApproval,
   validatePlanModeShellContext,
 } from './plan-mode-shell-policy.js';
@@ -208,20 +232,17 @@ import {
   applyAutoModeDecision,
   decorateAutoModeFallbackConfirmation,
   evaluateAutoMode,
-  getAutoModeActionFingerprint,
-  getAutoModePermissionDeniedReason,
-  prepareAutoModeFallback,
+  prepareAutoModeEvaluation,
+  recordAutoModeAllow,
   confirmAutomaticReviewOnAllow,
   shouldRequireAutoModeReviewForAllow,
-  shouldFirePermissionDeniedForAutoMode,
   shouldRunAutoModeForCall,
 } from '../permissions/autoMode.js';
-import { MAX_TRANSCRIPT_MESSAGES } from '../permissions/classifier-transcript.js';
+import { runPermissionDeniedHooks } from '../permissions/permission-denied-hooks.js';
 import {
   formatDenialStateLog,
   isApproveOutcome,
   isDenialFallbackReason,
-  recordAllow,
   recordFallbackApprove,
 } from '../permissions/denialTracking.js';
 import {
@@ -238,17 +259,15 @@ import levenshtein from 'fast-levenshtein';
 import { ShellToolInvocation } from '../tools/shell.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import { IdeClient } from '../ide/ide-client.js';
+import { isShellSandboxWritablePath } from '../sandbox/runtime-shell-policy.js';
 import {
   getPlanRequiredTeammatePreApprovalMessage,
   isPlanRequiredTeammateAwaitingApproval,
   isPlanRequiredTeammatePreApprovalAllowedTool,
   shouldUsePlanOnlyReminderInSubagentContext,
 } from '../agents/runtime/subagent-plan-tool-policy.js';
-import { safeSetStatus } from '../telemetry/tracer.js';
 import {
-  TOOL_FAILURE_KIND_ATTRIBUTE,
   TOOL_FAILURE_KIND_BACKGROUND_AGENT_DENIED,
-  TOOL_FAILURE_KIND_CANCELLED,
   TOOL_FAILURE_KIND_INVOCATION_GUARD_DENIED,
   TOOL_FAILURE_KIND_NON_INTERACTIVE_DENIED,
   TOOL_FAILURE_KIND_PERMISSION_DENIED,
@@ -260,9 +279,10 @@ import {
   TOOL_FAILURE_KIND_TOOL_ERROR,
   TOOL_FAILURE_KIND_TOOL_EXCEPTION,
 } from '../telemetry/constants.js';
-import { SpanStatusCode, type Span } from '@opentelemetry/api';
+import type { Span } from '@opentelemetry/api';
 import {
   startToolSpan,
+  setToolSpanApproval,
   endToolSpan,
   runInToolSpanContext,
   startToolExecutionSpan,
@@ -273,12 +293,36 @@ import {
   endHookSpan,
   addToolArgumentsAttributes,
   addToolCallResultAttributes,
-  truncateSpanError,
+  type ToolApprovalSource,
   type ToolBlockedDecision,
   type ToolBlockedSource,
   type StartHookSpanOptions,
   type HookSpanMetadata,
 } from '../telemetry/index.js';
+import {
+  TOOL_SPAN_STATUS_BACKGROUND_AGENT_DENIED,
+  TOOL_SPAN_STATUS_INVOCATION_GUARD_DENIED,
+  TOOL_SPAN_STATUS_NON_INTERACTIVE_DENIED,
+  TOOL_SPAN_STATUS_PERMISSION_DENIED,
+  TOOL_SPAN_STATUS_PERMISSION_HOOK_DENIED,
+  TOOL_SPAN_STATUS_PLAN_MODE_BLOCKED,
+  TOOL_SPAN_STATUS_POST_HOOK_STOPPED,
+  TOOL_SPAN_STATUS_PRE_HOOK_BLOCKED,
+  TOOL_SPAN_STATUS_TOOL_CANCELLED,
+  TOOL_SPAN_STATUS_TOOL_ERROR,
+  TOOL_SPAN_STATUS_TOOL_EXCEPTION,
+  TOOL_SPAN_STATUS_TOOL_TIMEOUT,
+  applyApprovalErrorToolSpanStatus,
+  applyEarlyTerminalToolSpanStatus,
+  applyExecutionErrorToolSpanStatus,
+  buildSchedulerToolSpanAttrs,
+  mapCancelToBlockedDecision,
+  mapConfirmationOutcomeToApproval,
+  mapConfirmationOutcomeToBlockedDecision,
+  setToolSpanApprovalFailure,
+  setToolSpanCancelled,
+  setToolSpanFailure,
+} from './tool-span-helpers.js';
 import { acquireSleepInhibitor } from '../services/sleepInhibitor.js';
 import {
   getRuntimeContentGenerator,
@@ -297,6 +341,7 @@ import {
   runWithInvocationContext,
 } from '../utils/invocation-context.js';
 import { evaluateToolInvocationGuard } from './tool-invocation-guard.js';
+import { releaseInvocation } from './invocation-release.js';
 import { goalTurnContext } from '../goals/goal-turn-context.js';
 import {
   codeModeToolResultStamp,
@@ -527,26 +572,6 @@ interface ToolApiTiming {
   notification?: PermissionNotificationTiming;
 }
 
-const TOOL_SPAN_STATUS_PRE_HOOK_BLOCKED = 'Tool execution blocked by hook';
-const TOOL_SPAN_STATUS_INVOCATION_GUARD_DENIED =
-  'Tool execution blocked by host policy';
-
-const TOOL_SPAN_STATUS_POST_HOOK_STOPPED = 'Tool execution stopped by hook';
-const TOOL_SPAN_STATUS_PERMISSION_DENIED = 'Permission denied for tool';
-const TOOL_SPAN_STATUS_PERMISSION_HOOK_DENIED =
-  'Permission denied by permission_request hook';
-const TOOL_SPAN_STATUS_PLAN_MODE_BLOCKED =
-  'Plan mode blocked a non-read-only tool call';
-const TOOL_SPAN_STATUS_NON_INTERACTIVE_DENIED =
-  'Non-interactive mode declined permission';
-const TOOL_SPAN_STATUS_BACKGROUND_AGENT_DENIED =
-  'Background agent cannot prompt for confirmation';
-const TOOL_SPAN_STATUS_TOOL_ERROR = 'Tool execution failed';
-const TOOL_SPAN_STATUS_TOOL_EXCEPTION = 'Tool execution failed with exception';
-const TOOL_SPAN_STATUS_TOOL_CANCELLED = 'Tool execution cancelled by user';
-
-const TOOL_SPAN_STATUS_TOOL_TIMEOUT = 'Tool execution timed out';
-
 /**
  * Builds the failure ToolResult surfaced when a tool call exceeds the
  * execution timeout. Reported as a normal tool error so the model can adapt
@@ -608,44 +633,6 @@ export const INCOMPLETE_ARGS_EDIT_REJECTION =
   'it as the only tool call this turn with the full content, or write a ' +
   'skeleton first and add the rest with incremental edits. ' +
   'Do NOT retry unchanged.';
-
-function setToolSpanFailure(
-  span: Span,
-  failureKind: string,
-  message: string,
-): void {
-  try {
-    span.setAttribute(TOOL_FAILURE_KIND_ATTRIBUTE, failureKind);
-    span.setAttribute('error.type', failureKind);
-    // Always write `success: false` so trace backends can filter tool
-    // failures with the same query they use for llm_request spans —
-    // mirrors the unconditional `success` attribute on llm_request.
-    span.setAttribute('success', false);
-  } catch {
-    // OTel errors must not block the failure status update.
-  }
-  // Bound the status message size at this single ingress point so every
-  // setToolSpanFailure caller is protected — multiple call sites pass
-  // raw error.message which can be unbounded (#4321 review-5 wenshao
-  // Suggestion). Static-constant callers see no change since their
-  // messages are well under 1024 chars.
-  safeSetStatus(span, {
-    code: SpanStatusCode.ERROR,
-    message: truncateSpanError(message),
-  });
-}
-
-function setToolSpanCancelled(span: Span): void {
-  try {
-    span.setAttribute(TOOL_FAILURE_KIND_ATTRIBUTE, TOOL_FAILURE_KIND_CANCELLED);
-    span.setAttribute('success', false);
-  } catch {
-    // OTel errors must not block the cancellation status update.
-  }
-  safeSetStatus(span, {
-    code: SpanStatusCode.UNSET,
-  });
-}
 
 async function safelyFirePostToolUseFailureHook(
   messageBus: MessageBus | undefined,
@@ -1081,6 +1068,8 @@ export function convertToFunctionResponse(
     | 'truncatedByProducer'
     | 'recoveryText'
     | 'persistedOutputFiles'
+    | 'fallbackPersistedOutputFiles'
+    | 'skillRestoreEffects'
   >,
   config?: Pick<Config, 'getChatCompression'>,
 ): Part[] {
@@ -1099,14 +1088,26 @@ export function convertToFunctionResponse(
       recovery = {
         text: producerResult.recoveryText,
         persistedOutputFiles: producerResult.persistedOutputFiles,
+        fallbackPersistedOutputFiles:
+          producerResult.fallbackPersistedOutputFiles,
       };
     }
   } catch {
     // Optional observation metadata must not change a tool's outcome.
   }
+  const parts = convertToFunctionResponseParts(toolName, callId, llmContent);
+  const skillRestoreEffects = producerResult?.skillRestoreEffects;
   return attachToolOutputRecovery(
     attachToolOutputProvenance(
-      convertToFunctionResponseParts(toolName, callId, llmContent),
+      skillRestoreEffects === undefined
+        ? parts
+        : parts.map((part) => ({
+            ...part,
+            partMetadata: {
+              ...part.partMetadata,
+              [SKILL_RESTORE_EFFECTS_METADATA]: skillRestoreEffects,
+            },
+          })),
       {
         callId,
         toolName,
@@ -1259,8 +1260,6 @@ function toParts(input: PartListUnion): Part[] {
   return parts;
 }
 
-const VALIDATION_RETRY_LOOP_THRESHOLD = 3;
-
 type SchedulerToolCallRequestInfo = ToolCallRequestInfo & {
   modelFacingName?: string;
   modelFacingArgs?: Record<string, unknown>;
@@ -1276,29 +1275,6 @@ function getModelFacingToolName(request: ToolCallRequestInfo): string {
     (request as SchedulerToolCallRequestInfo).modelFacingName ?? request.name
   );
 }
-
-// NOTE: the `⚠` in this and the other RETRY LOOP directives below is part of
-// an LLM-facing prompt directive (injected into the model prompt, not rendered
-// in the TUI). The width-1 glyph rationale used elsewhere in this change does
-// not apply here — these are not terminal strings to "fix" for column width.
-/** Directive injected when a tool call repeatedly fails validation. */
-const RETRY_LOOP_STOP_DIRECTIVE =
-  '\n\n⚠ RETRY LOOP DETECTED: This tool call has failed validation multiple times with the same error. ' +
-  'STOP retrying the same approach. Re-examine the tool schema and parameter requirements, then try a ' +
-  'fundamentally different approach. If you cannot resolve the validation error, explain the issue to the user ' +
-  'instead of retrying.';
-
-/** Directive injected when a truncated file-modifying call repeats. */
-export const TRUNCATION_RETRY_LOOP_DIRECTIVE =
-  '\n\n⚠ RETRY LOOP DETECTED: The same truncated file write has been rejected multiple times. ' +
-  'STOP resending the same large content. Either split it into smaller write_file + incremental edit calls, ' +
-  'or explain to the user that the content is too large to write safely in one call.';
-
-/** Directive injected when an incomplete-args file-modifying call repeats. */
-export const INCOMPLETE_ARGS_RETRY_LOOP_DIRECTIVE =
-  '\n\n⚠ RETRY LOOP DETECTED: The same incomplete file write has been rejected multiple times. ' +
-  'STOP resending the entire content in a single call. Write a skeleton first and fill in the rest with ' +
-  'incremental edit calls, or explain to the user why the content cannot be written safely.';
 
 const createErrorResponse = (
   request: ToolCallRequestInfo,
@@ -1538,41 +1514,6 @@ function withPostToolBatchArtifacts(
   return calls;
 }
 
-/**
- * Appends each call's hook context to its functionResponse. The text is
- * joined with a blank line and carries no marker, so every consumer of
- * responseParts — including display and transcript projections — sees it as
- * part of the tool output, as with PostToolUse/PostToolBatch context.
- */
-function appendHookContexts(
-  completedCalls: CompletedToolCall[],
-  contexts: ReadonlyMap<string, string>,
-): CompletedToolCall[] {
-  if (contexts.size === 0) return completedCalls;
-  return completedCalls.map((call) => {
-    const callId = call.request.callId;
-    const responseParts = appendToolHookContextToParts(
-      call.response.responseParts,
-      callId,
-      contexts.get(callId),
-    );
-    if (responseParts === call.response.responseParts) return call;
-    return {
-      ...call,
-      response: {
-        ...call.response,
-        responseParts,
-        contentLength:
-          call.response.contentLength !== undefined
-            ? call.response.contentLength +
-              toolResponseTextLength(responseParts) -
-              toolResponseTextLength(call.response.responseParts)
-            : undefined,
-      },
-    } as CompletedToolCall;
-  });
-}
-
 function withPostToolBatchStop(
   completedCalls: CompletedToolCall[],
   stopReason: string,
@@ -1609,6 +1550,11 @@ function withPostToolBatchStop(
 }
 
 interface CoreToolSchedulerOptions {
+  /**
+   * Awaited after a batch's calls settle and before their hook context is
+   * taken, so a turn cancelled while the host reports the results drops it.
+   */
+  beforeHookContexts?: () => Promise<void>;
   onManagedRuntimeOutcomeUnknown?: (
     error: ManagedRuntimeOutcomeUnknownError,
     callId: string,
@@ -1632,6 +1578,8 @@ interface CoreToolSchedulerOptions {
     timeoutMs: number,
   ) => void;
   onManagedToolExecutionSettled?: (callId: string) => void;
+  /** Retry counts from earlier schedulers, so a retry loop spans batches. */
+  validationRetryCounts?: Map<string, number>;
   config: Config;
   outputUpdateHandler?: OutputUpdateHandler;
   onAllToolCallsComplete?: AllToolCallsCompleteHandler;
@@ -1701,6 +1649,12 @@ interface CoreToolSchedulerOptions {
    * fails the call as execution-denied.
    */
   refuseToolCall?: (request: ToolCallRequestInfo) => string | undefined;
+  /**
+   * The owner's last check of a call, after the invocation guard and before
+   * the call's approved permission updates apply. A message cancels the call
+   * as not started. Calls an `exec` script makes are checked too.
+   */
+  cancelToolCall?: (request: ToolCallRequestInfo) => string | undefined;
   /** Whether a resolved tool instance is trusted by the host without permission checks. */
   isTrustedTool?: (tool: AnyDeclarativeTool) => boolean;
   /**
@@ -1709,8 +1663,10 @@ interface CoreToolSchedulerOptions {
    * `awaiting_approval`.
    */
   readOnlyRefusalMessage?: string;
-  /** The terminal sequence a permission prompt's Notification hook returned. */
-  onPermissionPromptTerminalSequence?: (terminalSequence: string) => void;
+  /** Source recorded for the answers to confirmation requests. */
+  confirmationSource?: ToolBlockedSource;
+  /** Whether the batch still accepts terminal output from its permission hook. */
+  shouldEmitPermissionPromptTerminalSequence?: () => boolean;
 }
 
 // ─── Tool Concurrency Helpers ────────────────────────────────
@@ -1834,22 +1790,22 @@ export function withPreToolUseAskReason(
  */
 function isConcurrencySafe(
   call: ScheduledToolCall,
-  hookReplacedInput: boolean,
+  replacedInput: boolean,
 ): boolean {
   return isToolCallConcurrencySafe(
     call.request.name,
     call.tool.kind,
     call.request.args,
-    hookReplacedInput ? undefined : call.request.source,
+    replacedInput ? undefined : call.request.source,
   );
 }
 
 function partitionToolCalls(
   calls: ScheduledToolCall[],
-  hookReplacedInputCallIds: ReadonlySet<string>,
+  replacedInputCallIds: ReadonlySet<string>,
 ): ToolBatch[] {
   return partitionByConcurrencySafety(calls, (call) =>
-    isConcurrencySafe(call, hookReplacedInputCallIds.has(call.request.callId)),
+    isConcurrencySafe(call, replacedInputCallIds.has(call.request.callId)),
   );
 }
 
@@ -1938,7 +1894,7 @@ export class CoreToolScheduler {
   private postToolBatchSpanCallId: string | undefined;
   private postToolBatchConfigWarned = false;
   private isScheduling = false;
-  private validationRetryCounts = new Map<string, number>();
+  private validationRetryCounts: Map<string, number>;
   private autoModeFallbackCallIds = new Set<string>();
   // Tool span lifecycle now spans validating → awaiting_approval → executing
   // → terminal, so we hold the span across method boundaries by callId.
@@ -1976,9 +1932,9 @@ export class CoreToolScheduler {
   // registered later (by a skill in the same batch) stops the call.
   private readonly preToolUseSessionHookIds = new Map<string, Set<string>>();
   private readonly approvedHookPermissionUpdates = new Map<string, unknown[]>();
-  // Calls whose input a hook replaced; they lose the Code Mode Bash
+  // Calls whose input a hook or the host replaced; they lose the Code Mode Bash
   // concurrency exemption, which assumes the model's own commands.
-  private readonly hookReplacedInputCallIds = new Set<string>();
+  private readonly replacedInputCallIds = new Set<string>();
   // Sanitized PreToolUse additionalContext keyed by callId. Held until the
   // batch's terminal assembly and cleared with the batch's hook owners.
   private readonly preToolUseContexts = new Map<string, string>();
@@ -1999,6 +1955,7 @@ export class CoreToolScheduler {
     context: string,
   ) => void;
   private readonly askUserQuestionResponseClaims = new Set<string>();
+  private readonly approvalClaims = new WeakSet<ToolCallConfirmationDetails>();
   private readonly runtimeContentGeneratorViews = new Map<
     string,
     RuntimeContentGeneratorView
@@ -2028,6 +1985,7 @@ export class CoreToolScheduler {
     CodeModeTiming
   >();
   private readonly toolApiTimings = new Map<string, ToolApiTiming>();
+  private readonly turnTiming = new SchedulerTurnTimingAdapter();
   private toolTimingSink?: (
     event: ToolCallEvent,
     apiRanges: readonly ToolTimeRange[],
@@ -2063,6 +2021,7 @@ export class CoreToolScheduler {
   constructor(options: CoreToolSchedulerOptions) {
     this.schedulerOptions = options;
     this.config = options.config;
+    this.validationRetryCounts = options.validationRetryCounts ?? new Map();
     this.outputUpdateHandler = options.outputUpdateHandler;
     this.onAllToolCallsComplete = options.onAllToolCallsComplete;
     this.onToolCallsUpdate = options.onToolCallsUpdate;
@@ -2082,9 +2041,13 @@ export class CoreToolScheduler {
       this.schedulerOptions.isFinished?.() === true;
     const scheduler: CoreToolScheduler = new CoreToolScheduler({
       ...this.schedulerOptions,
+      // A Code Mode script gets its child results without waiting for the
+      // host. The parent batch waits before it takes their hook context.
+      beforeHookContexts: undefined,
       isFinished,
       modToolCheck: undefined,
       beforeToolLaunch: undefined,
+      validationRetryCounts: undefined,
       outputUpdateHandler: this.outputUpdateHandler
         ? (callId, output) => {
             if (!isFinished()) this.outputUpdateHandler?.(callId, output);
@@ -2249,6 +2212,7 @@ export class CoreToolScheduler {
     });
     if (timing) {
       timing.pending++;
+      this.turnTiming.markCodeModePending(parent.callId, timing.pending);
       const remove = () => timing.pending--;
       void settled.then(remove, remove);
     }
@@ -2430,22 +2394,11 @@ export class CoreToolScheduler {
       const invocation = currentCall.invocation;
 
       if (
-        invocation?.release &&
-        (newStatus === 'success' ||
-          newStatus === 'error' ||
-          newStatus === 'cancelled')
+        newStatus === 'success' ||
+        newStatus === 'error' ||
+        newStatus === 'cancelled'
       ) {
-        this.invocationReleases.set(
-          targetCallId,
-          Promise.resolve()
-            .then(() => invocation.release!())
-            .catch((error: unknown) => {
-              debugLogger.warn(
-                'Tool invocation resource cleanup failed:',
-                error,
-              );
-            }),
-        );
+        releaseInvocation(this.invocationReleases, targetCallId, invocation);
       }
 
       const outcome = currentCall.outcome;
@@ -2602,6 +2555,7 @@ export class CoreToolScheduler {
         }
       }
     });
+    this.turnTiming.onStatusTransition(targetCallId, newStatus);
     this.notifyToolCallsUpdate();
     void this.checkAndNotifyCompletion().catch((error: unknown) => {
       debugLogger.warn(
@@ -2634,6 +2588,8 @@ export class CoreToolScheduler {
           call.request.executionOrigin?.kind === 'client',
         ),
       );
+      // The call drops this invocation whether or not the new input builds.
+      releaseInvocation(this.invocationReleases, targetCallId, call.invocation);
       if (invocationOrError instanceof Error) {
         invocationError = invocationOrError;
         const response = createErrorResponse(
@@ -2706,6 +2662,7 @@ export class CoreToolScheduler {
     );
     this.finalizeBlockedSpan(callId, 'aborted', 'system');
     if (toolSpan) {
+      setToolSpanApproval(toolSpan, 'aborted', 'system');
       setToolSpanCancelled(toolSpan);
     }
     this.finalizeToolSpan(callId);
@@ -2730,7 +2687,7 @@ export class CoreToolScheduler {
     this.preToolUseAsks.delete(callId);
     this.preToolUseSessionHookIds.delete(callId);
     this.approvedHookPermissionUpdates.delete(callId);
-    this.hookReplacedInputCallIds.delete(callId);
+    this.replacedInputCallIds.delete(callId);
     this.autoModeFallbackCallIds.delete(callId);
     this.runtimeContentGeneratorViews.delete(callId);
     // PostToolBatch can replace the response at the last position in request
@@ -2759,10 +2716,15 @@ export class CoreToolScheduler {
     decision: ToolBlockedDecision,
     source: ToolBlockedSource,
   ): void {
+    this.turnTiming.leaveUserWait(callId);
     const span = this.blockedSpans.get(callId);
     if (!span) return;
     this.blockedSpans.delete(callId);
     endToolBlockedOnUserSpan(span, { decision, source });
+    const toolSpan = this.toolSpans.get(callId);
+    if (toolSpan) {
+      setToolSpanApproval(toolSpan, decision, source);
+    }
     // Don't release the batch listener here — the tool span often
     // outlives the blocked span (proceed → execute), so finalizeToolSpan
     // is the canonical drain point. The blocked span's release runs
@@ -2805,7 +2767,8 @@ export class CoreToolScheduler {
    * can drill into the trace if they need finer-grained attribution.
    */
   private getBlockedSource(): ToolBlockedSource {
-    return this.config.getIdeMode?.() ? 'ide' : 'cli';
+    const { confirmationSource } = this.schedulerOptions;
+    return confirmationSource ?? (this.config.getIdeMode?.() ? 'ide' : 'cli');
   }
 
   /**
@@ -2852,11 +2815,15 @@ export class CoreToolScheduler {
             'Tool call cancelled by user.',
             'not_started',
           );
-          if (this.blockedSpans.has(callId)) {
+          const hadBlockedSpan = this.blockedSpans.has(callId);
+          if (hadBlockedSpan) {
             this.finalizeBlockedSpan(callId, 'aborted', 'system');
           }
           const span = this.toolSpans.get(callId);
           if (span) {
+            if (!hadBlockedSpan && !call.outcome) {
+              setToolSpanApproval(span, 'aborted', 'system');
+            }
             setToolSpanCancelled(span);
             // Abort drain is terminal: force-finalize even when this is the
             // deferred PostToolBatch parent span, which otherwise stays open
@@ -2911,7 +2878,7 @@ export class CoreToolScheduler {
    */
   private openToolSpan(
     reqInfo: ToolCallRequestInfo,
-    tool: AnyDeclarativeTool,
+    tool: AnyDeclarativeTool | undefined,
     batchState: BatchAbortState,
   ): Span {
     const existing = this.toolSpans.get(reqInfo.callId);
@@ -2919,17 +2886,8 @@ export class CoreToolScheduler {
     const canonicalName = canonicalToolName(reqInfo.name);
     const toolSpan = startToolSpan(
       canonicalName,
-      {
-        'tool.call_id': reqInfo.callId,
-        'gen_ai.tool.call.id': reqInfo.providerCallId ?? reqInfo.callId,
-        call_id: reqInfo.callId,
-        tool_name: canonicalName,
-        ...(reqInfo.parentCallId
-          ? { 'tool.parent_call_id': reqInfo.parentCallId }
-          : {}),
-        ...(reqInfo.source ? { 'tool.source': reqInfo.source } : {}),
-      },
-      tool.description,
+      buildSchedulerToolSpanAttrs(this.config, reqInfo, canonicalName, tool),
+      tool?.description,
       reqInfo.prompt_id,
     );
     this.toolSpans.set(reqInfo.callId, toolSpan);
@@ -2955,7 +2913,15 @@ export class CoreToolScheduler {
     opts: StartHookSpanOptions,
     fn: () => Promise<T>,
     toEndMeta: (result: T) => HookSpanMetadata,
+    toolCallContext?: { promptId: string; callId: string },
   ): Promise<T> {
+    if (toolCallContext) {
+      return runInToolCallContext(
+        toolCallContext.promptId,
+        toolCallContext.callId,
+        () => this.withHookSpan(opts, fn, toEndMeta),
+      );
+    }
     const hookSpan = startHookSpan(opts);
     // Default endMeta carries an `error` so OTel maps the span to ERROR
     // status if `fn()` ever throws (today unreachable — hook helpers
@@ -3342,6 +3308,7 @@ export class CoreToolScheduler {
     );
     this.retired = true;
     this.activeRequest = undefined;
+    this.turnTiming.abortBatch();
     replacement.requestQueue = this.requestQueue;
     replacement.validationRetryCounts = new Map(this.validationRetryCounts);
     replacement.drainRequestQueueIfIdle();
@@ -3361,6 +3328,7 @@ export class CoreToolScheduler {
     return runWithHookExecutionOwner(owner, () =>
       this._schedule(request, signal, runtimeView),
     ).catch((error: unknown) => {
+      this.turnTiming.abortBatch();
       for (const item of items) {
         this.hookOwners.delete(item.callId);
         this.toolApiTimings.delete(item.callId);
@@ -3469,6 +3437,7 @@ export class CoreToolScheduler {
           ),
         ),
       );
+      this.turnTiming.beginBatch(requestsToProcess);
       // args are cloned at intake: callers pass args that may alias the
       // model-emitted functionCall part stored in chat history, and
       // _executeToolCallBody later rewrites PATH_ARG_KEYS on request.args in
@@ -3566,8 +3535,7 @@ export class CoreToolScheduler {
           response: createErrorResponse(
             request,
             normalizedError,
-            (error as { errorType?: ToolErrorType } | undefined)?.errorType ??
-              ToolErrorType.UNHANDLED_EXCEPTION,
+            thrownToolErrorType(error) ?? ToolErrorType.UNHANDLED_EXCEPTION,
             'not_started',
           ),
           ...(tool ? { tool } : {}),
@@ -3847,6 +3815,11 @@ export class CoreToolScheduler {
           return preparationError(reqInfo, error, resolvedTool);
         }
       };
+      const finalizedInPreToolUse = new Set<string>();
+      const portableApprovals = new WeakMap<
+        AnyToolInvocation,
+        Record<string, unknown>
+      >();
       const finishToolCall = (
         { request: reqInfo, tool: toolInstance }: PreparedCall,
         hook: Awaited<ReturnType<CoreToolScheduler['requestPreToolUse']>>,
@@ -3859,7 +3832,10 @@ export class CoreToolScheduler {
         }
         if (hook) {
           const terminal = this.applyPreToolUse(reqInfo, toolInstance, hook);
-          if (terminal) return terminal;
+          if (terminal) {
+            finalizedInPreToolUse.add(reqInfo.callId);
+            return terminal;
+          }
         }
 
         // Omni media-policy protocol gate (before buildInvocation, so the
@@ -3979,6 +3955,12 @@ export class CoreToolScheduler {
         }
         // Reset all validation retry counters for this tool since it passed validation
         this.clearRetryCountsForTool(reqInfo.name);
+        if (hook?.result.portableApproval) {
+          portableApprovals.set(
+            invocationOrError,
+            hook.result.portableApproval,
+          );
+        }
 
         return {
           status: 'validating',
@@ -4069,19 +4051,19 @@ export class CoreToolScheduler {
         }
       }
 
-      // A call that failed validation after its PreToolUse hook already has
-      // a tool span; end it with the outcome.
       for (const toolCall of newToolCalls) {
-        const span = this.toolSpans.get(toolCall.request.callId);
-        if (!span || toolCall.status === 'validating') continue;
-        if (toolCall.status === 'cancelled') {
-          setToolSpanCancelled(span);
-        } else if (toolCall.status === 'error') {
-          setToolSpanFailure(
-            span,
-            TOOL_FAILURE_KIND_TOOL_EXCEPTION,
-            toolCall.response.error?.message ?? 'Tool call failed validation.',
-          );
+        if (
+          toolCall.status === 'validating' ||
+          finalizedInPreToolUse.has(toolCall.request.callId)
+        ) {
+          continue;
+        }
+        const span =
+          this.toolSpans.get(toolCall.request.callId) ??
+          this.openToolSpan(toolCall.request, toolCall.tool, batchState);
+        if (toolCall.status === 'cancelled' || toolCall.status === 'error') {
+          applyEarlyTerminalToolSpanStatus(span, toolCall);
+          this.turnTiming.finishCall(toolCall.request.callId);
         }
         this.finalizeToolSpan(toolCall.request.callId);
       }
@@ -4166,6 +4148,7 @@ export class CoreToolScheduler {
             this.setToolCallOutcome(
               reqInfo.callId,
               ToolConfirmationOutcome.ProceedAlways,
+              'policy',
             );
             this.setStatusInternal(reqInfo.callId, 'scheduled');
             continue;
@@ -4173,108 +4156,63 @@ export class CoreToolScheduler {
 
           // ---- L3→L4: Shared permission flow ----
           let toolParams = invocation.params as Record<string, unknown>;
-          const flowResult = await runInRequestGoalContext(reqInfo, () =>
-            evaluatePermissionFlow(
-              this.config,
-              invocation,
-              canonicalName,
-              toolParams,
-              signal,
-            ),
+          const { flow: flowResult, modDecision } = await this.checkPermission(
+            toolCall,
+            signal,
           );
           if (
             this.cancelPreExecutionIfAborted(reqInfo.callId, signal, toolSpan)
           ) {
             continue;
           }
-          const modToolCheck = this.schedulerOptions.modToolCheck;
-          if (modToolCheck) {
-            const isReadOnly =
-              canonicalName === ToolNames.SHELL
-                ? flowResult.defaultPermission === 'allow'
-                : CONCURRENCY_SAFE_KINDS.has(toolCall.tool.kind);
-            const approver = !this.canPromptForPreToolUseAsk()
-              ? undefined
-              : this.config.isInteractive() ||
-                  this.config.getExperimentalZedIntegration()
-                ? 'person'
-                : 'host';
-            const decision = await runInRequestGoalContext(reqInfo, () =>
-              modToolCheck(
-                {
-                  tool: canonicalName,
-                  input: structuredClone(toolParams),
-                  tool_use_id: reqInfo.callId,
-                  ...(approver && { approver }),
-                  ...(isReadOnly && { isReadOnly: true as const }),
-                },
-                {
-                  decision:
-                    flowResult.finalPermission === 'default'
-                      ? 'ask'
-                      : flowResult.finalPermission,
-                  ...(flowResult.denyMessage
-                    ? { reason: flowResult.denyMessage }
-                    : {}),
-                },
-                signal,
-              ),
-            );
-            if (
-              this.cancelPreExecutionIfAborted(reqInfo.callId, signal, toolSpan)
-            ) {
-              continue;
-            }
-            if (!['allow', 'ask', 'deny'].includes(decision.decision)) {
-              throw new Error('Invalid Mod tool.check decision.');
-            }
-            if (flowResult.finalPermission !== 'deny') {
-              if (decision.decision === 'deny') {
-                flowResult.finalPermission = 'deny';
-                flowResult.denyMessage =
-                  decision.reason?.trim() ||
-                  `Tool "${reqInfo.name}" is denied by a Mod.`;
-              } else if (decision.decision === 'ask') {
-                if (flowResult.finalPermission === 'allow')
-                  flowResult.finalPermission = 'ask';
-                if (decision.plugin !== undefined && !preToolUseAsk) {
-                  modAsk = preToolUseAsk = decision.reason?.trim()
-                    ? `Mod ${decision.plugin}: ${decision.reason.trim()}`
-                    : `Mod ${decision.plugin} requested confirmation before running ${reqInfo.name}.`;
-                  this.preToolUseAsks.set(reqInfo.callId, preToolUseAsk);
-                }
-              }
+          if (
+            flowResult.finalPermission !== 'deny' &&
+            modDecision?.decision === 'ask'
+          ) {
+            portableApprovals.delete(invocation);
+            if (flowResult.finalPermission === 'allow')
+              flowResult.finalPermission = 'ask';
+            if (modDecision.plugin !== undefined && !preToolUseAsk) {
+              modAsk = preToolUseAsk = modDecision.reason?.trim()
+                ? `Mod ${modDecision.plugin}: ${modDecision.reason.trim()}`
+                : `Mod ${modDecision.plugin} requested confirmation before running ${reqInfo.name}.`;
+              this.preToolUseAsks.set(reqInfo.callId, preToolUseAsk);
             }
           }
           const {
             defaultPermission,
             finalPermission,
             pmForcedAsk,
+            pmExplicitAllow,
             pmCtx,
             denyMessage,
             requiresUserInteraction,
+            needsRuleOrHook,
           } = flowResult;
 
           // ---- L5: Final decision based on permission + ApprovalMode ----
           const approvalMode = getToolApprovalMode(this.config, canonicalName);
           const isPlanMode =
             this.config.getApprovalMode() === ApprovalMode.PLAN;
-          const isPlanShellCall =
-            isPlanMode &&
-            (canonicalName === ToolNames.SHELL ||
-              canonicalName === ToolNames.MONITOR);
           const isExitPlanModeTool = canonicalName === ToolNames.EXIT_PLAN_MODE;
           const isEnterPlanModeTool =
             canonicalName === ToolNames.ENTER_PLAN_MODE;
 
           const forceAutoReviewForAllow =
+            finalPermission === 'allow' &&
             approvalMode === ApprovalMode.AUTO &&
-            shouldRequireAutoModeReviewForAllow(
+            (await shouldRequireAutoModeReviewForAllow(
               invocation,
               pmCtx,
               canonicalName,
               this.config,
-            );
+              pmExplicitAllow,
+            ));
+          if (
+            this.cancelPreExecutionIfAborted(reqInfo.callId, signal, toolSpan)
+          ) {
+            continue;
+          }
           const confirmationPermission = getEffectivePermissionForConfirmation(
             finalPermission,
             forceAutoReviewForAllow,
@@ -4308,6 +4246,7 @@ export class CoreToolScheduler {
               this.setToolCallOutcome(
                 reqInfo.callId,
                 ToolConfirmationOutcome.ProceedAlways,
+                'auto',
               );
               this.setStatusInternal(reqInfo.callId, 'scheduled');
               continue;
@@ -4325,6 +4264,7 @@ export class CoreToolScheduler {
                 'not_started',
               ),
             );
+            setToolSpanApproval(toolSpan, 'denied', 'policy');
             setToolSpanFailure(
               toolSpan,
               TOOL_FAILURE_KIND_PLAN_MODE_BLOCKED,
@@ -4336,25 +4276,18 @@ export class CoreToolScheduler {
 
           if (finalPermission === 'deny') {
             // Hard deny: security violation or PM explicit deny
-            this.setStatusInternal(
-              reqInfo.callId,
-              'error',
-              createErrorResponse(
-                reqInfo,
-                new Error(denyMessage ?? `Tool "${reqInfo.name}" is denied.`),
-                ToolErrorType.EXECUTION_DENIED,
-                'not_started',
-              ),
-            );
-            setToolSpanFailure(
-              toolSpan,
-              TOOL_FAILURE_KIND_PERMISSION_DENIED,
-              TOOL_SPAN_STATUS_PERMISSION_DENIED,
-            );
-            this.finalizeToolSpan(reqInfo.callId);
+            this.denyByPermission(reqInfo, denyMessage);
             continue;
           }
 
+          // A delegated call only needs the session's Plan checks when it
+          // would otherwise ask the one-shot PermissionRequest hook.
+          const isPlanShellCall =
+            (canonicalName === ToolNames.SHELL ||
+              canonicalName === ToolNames.MONITOR) &&
+            (isPlanMode ||
+              (finalPermission !== 'allow' &&
+                usesPlanShellPolicy(this.config)));
           let planShellAmbientWorkingDirectory: string | undefined;
           if (isPlanShellCall) {
             const directory = toolParams['directory'];
@@ -4400,6 +4333,7 @@ export class CoreToolScheduler {
               ),
               resultDisplay: message,
             });
+            setToolSpanApproval(toolSpan, 'denied', 'policy');
             setToolSpanFailure(
               toolSpan,
               TOOL_FAILURE_KIND_PLAN_MODE_BLOCKED,
@@ -4458,21 +4392,12 @@ export class CoreToolScheduler {
             // manual approval — confusing UX given the previous allow-rule
             // call just worked silently.
             if (approvalMode === ApprovalMode.AUTO) {
-              const actionFingerprint = getAutoModeActionFingerprint(
-                canonicalName,
-                toolParams,
-                this.config.getCwd(),
-              );
-              this.config.setAutoModeDenialState(
-                recordAllow(
-                  this.config.getAutoModeDenialState(),
-                  actionFingerprint,
-                ),
-              );
+              recordAutoModeAllow(this.config, canonicalName, toolParams);
             }
             this.setToolCallOutcome(
               reqInfo.callId,
               ToolConfirmationOutcome.ProceedAlways,
+              'policy',
             );
             this.setStatusInternal(reqInfo.callId, 'scheduled');
             continue;
@@ -4492,44 +4417,12 @@ export class CoreToolScheduler {
           let autoModeFallbackRequiresHuman = false;
           if (
             !requiresUserInteraction &&
+            !needsRuleOrHook &&
             !preToolUseAsk &&
             shouldRunAutoModeForCall(approvalMode, canonicalName)
           ) {
-            const actionFingerprint = getAutoModeActionFingerprint(
-              canonicalName,
-              toolParams,
-              this.config.getCwd(),
-            );
-            const { denialState, fallback } = prepareAutoModeFallback(
-              this.config,
-              actionFingerprint,
-            );
-            // `buildClassifierContents` retains only the most recent
-            // MAX_TRANSCRIPT_MESSAGES messages; ask the chat client for
-            // exactly that tail rather than triggering a
-            // `structuredClone` of the whole session on every non-
-            // fast-path AUTO call.
-            const llmClient = this.config.getLlmClient?.();
-            const messages =
-              llmClient?.getHistoryTail(MAX_TRANSCRIPT_MESSAGES, false) ?? [];
-            const trustedUserAnswers =
-              llmClient?.getTrustedUserAnswers?.() ?? [];
-            const decision = await this.withToolApiTiming(reqInfo, () =>
-              runInRequestGoalContext(reqInfo, () =>
-                evaluateAutoMode({
-                  ctx: pmCtx,
-                  pmForcedAsk,
-                  toolParams,
-                  messages,
-                  trustedUserAnswers,
-                  config: this.config,
-                  signal,
-                  skipClassifierReason: fallback.fallback
-                    ? fallback.reason
-                    : undefined,
-                }),
-              ),
-            );
+            const { actionFingerprint, denialState, decision } =
+              await this.evaluateCallInAutoMode(toolCall, flowResult, signal);
             if (
               this.cancelPreExecutionIfAborted(reqInfo.callId, signal, toolSpan)
             ) {
@@ -4549,18 +4442,18 @@ export class CoreToolScheduler {
                 continue;
               }
             }
-            const outcome = applyAutoModeDecision(
-              decision,
+            const outcome = await runPermissionDeniedHooks(
               this.config,
-              denialState,
-              actionFingerprint,
-            );
-            if (
-              !this.config.getDisableAllHooks() &&
-              shouldFirePermissionDeniedForAutoMode(decision, outcome)
-            ) {
-              try {
-                await this.withToolApiTiming(reqInfo, async () =>
+              decision,
+              applyAutoModeDecision(
+                decision,
+                this.config,
+                denialState,
+                actionFingerprint,
+              ),
+              reqInfo.callId,
+              (reason) =>
+                this.withToolApiTiming(reqInfo, async () =>
                   runInRequestGoalContext(reqInfo, () =>
                     this.config
                       .getHookSystem?.()
@@ -4568,18 +4461,13 @@ export class CoreToolScheduler {
                         canonicalName,
                         toolParams,
                         reqInfo.callId,
-                        getAutoModePermissionDeniedReason(decision),
+                        reason,
                         signal,
                         reqInfo.callId,
                       ),
                   ),
-                );
-              } catch (hookError) {
-                debugLogger.warn(
-                  `PermissionDenied hook failed for tool ${reqInfo.callId}: ${hookError instanceof Error ? hookError.message : String(hookError)}`,
-                );
-              }
-            }
+                ),
+            );
             if (
               this.cancelPreExecutionIfAborted(reqInfo.callId, signal, toolSpan)
             ) {
@@ -4623,6 +4511,7 @@ export class CoreToolScheduler {
                       'not_started',
                     ),
                   );
+                  setToolSpanApproval(toolSpan, 'denied', 'policy');
                   setToolSpanFailure(
                     toolSpan,
                     TOOL_FAILURE_KIND_PERMISSION_DENIED,
@@ -4642,6 +4531,7 @@ export class CoreToolScheduler {
                 this.setToolCallOutcome(
                   reqInfo.callId,
                   ToolConfirmationOutcome.ProceedAlways,
+                  'auto',
                 );
                 this.setStatusInternal(reqInfo.callId, 'scheduled');
                 continue;
@@ -4661,6 +4551,7 @@ export class CoreToolScheduler {
                     'not_started',
                   ),
                 );
+                setToolSpanApproval(toolSpan, 'denied', 'auto');
                 setToolSpanFailure(
                   toolSpan,
                   TOOL_FAILURE_KIND_PERMISSION_DENIED,
@@ -4691,6 +4582,7 @@ export class CoreToolScheduler {
                   );
                 } else if (
                   (outcome.reason === 'external_write' ||
+                    outcome.reason === 'external_read' ||
                     outcome.reason === 'external_directory') &&
                   outcome.message
                 ) {
@@ -4741,12 +4633,13 @@ export class CoreToolScheduler {
               planShellRequiresConfirmation ? 'ask' : confirmationPermission,
               approvalMode,
               canonicalName,
-              requiresUserInteraction,
+              requiresUserInteraction || needsRuleOrHook,
             )
           ) {
             this.setToolCallOutcome(
               reqInfo.callId,
               ToolConfirmationOutcome.ProceedAlways,
+              'auto',
             );
             this.setStatusInternal(reqInfo.callId, 'scheduled');
           } else {
@@ -4858,6 +4751,7 @@ export class CoreToolScheduler {
                 ),
                 resultDisplay: 'Plan mode blocked a non-read-only tool call.',
               });
+              setToolSpanApproval(toolSpan, 'denied', 'policy');
               setToolSpanFailure(
                 toolSpan,
                 TOOL_FAILURE_KIND_PLAN_MODE_BLOCKED,
@@ -4873,63 +4767,44 @@ export class CoreToolScheduler {
             // so tools whose own default is `ask` (edits) stay auto-approved.
             if (
               !requiresUserInteraction &&
+              !needsRuleOrHook &&
               !preToolUseAsk &&
               !pmForcedAsk &&
               !planShellRequiresConfirmation &&
-              isAutoEditApproved(approvalMode, confirmationDetails)
+              isAutoEditApproved(
+                approvalMode,
+                confirmationDetails,
+                resolveInteractionMode(this.config) === 'headless',
+              )
             ) {
               this.setToolCallOutcome(
                 reqInfo.callId,
                 ToolConfirmationOutcome.ProceedAlways,
+                'auto',
               );
               this.setStatusInternal(reqInfo.callId, 'scheduled');
               continue;
             }
 
-            /**
-             * In non-interactive mode, automatically deny.
-             */
-            const isNonInteractiveDeny =
+            const isNonInteractive =
               !this.config.isInteractive() &&
-              !this.config.getExperimentalZedIntegration() &&
-              // STREAM_JSON is exempt because a host can answer
-              // `can_use_tool` — but that host is programmatic, so it cannot
-              // give the human-only confirmation the destructive guard
-              // escalated to. Deny here rather than hand it a dialog it is
-              // allowed to approve.
-              (this.config.getInputFormat() !== InputFormat.STREAM_JSON ||
-                autoModeFallbackRequiresHuman);
+              !this.config.getExperimentalZedIntegration();
+            // Stream-JSON approval is programmatic. When Auto escalates to
+            // a human decision, both the host and the hook must defer.
+            const allowsStreamJsonApproval =
+              isNonInteractive &&
+              this.config.getInputFormat() === InputFormat.STREAM_JSON &&
+              !autoModeFallbackRequiresHuman;
 
-            if (isNonInteractiveDeny) {
-              const errorMessage =
-                planShellDecision.classification === 'unknown'
-                  ? planShellDecision.noApprovalMessage
-                  : modAsk
-                    ? `MariaDB Shell Agent could not ask the user to confirm "${reqInfo.name}" in non-interactive mode, so it was not run. ${modAsk}`
-                    : `MariaDB Shell Agent requires permission to use "${reqInfo.name}", but that permission was declined (non-interactive mode cannot prompt for confirmation).`;
-              if (planShellDecision.classification === 'unknown') {
-                rejectPlanShell(errorMessage);
-                continue;
-              }
-              this.setStatusInternal(reqInfo.callId, 'error', {
-                ...createErrorResponse(
-                  reqInfo,
-                  new Error(errorMessage),
-                  ToolErrorType.EXECUTION_DENIED,
-                  'not_started',
-                ),
-                // No approval mode answers for a hook or Mod that asked a person.
-                ...(!preToolUseAsk && { approvalRequired: true as const }),
-              });
-              setToolSpanFailure(
-                toolSpan,
-                TOOL_FAILURE_KIND_NON_INTERACTIVE_DENIED,
-                TOOL_SPAN_STATUS_NON_INTERACTIVE_DENIED,
+            const portableAllow =
+              !preToolUseAsk &&
+              canUsePortableApproval(
+                this.config,
+                canonicalName,
+                flowResult,
+                portableApprovals.get(invocation),
+                toolParams,
               );
-              this.finalizeToolSpan(reqInfo.callId);
-              continue;
-            }
-
             const preparedConfirmationDetails = confirmationDetails;
 
             // Fire PermissionRequest hook before showing the permission dialog.
@@ -4943,7 +4818,28 @@ export class CoreToolScheduler {
             const permissionRequestGrant = permissionRequestGrants.get(
               reqInfo.callId,
             );
-            if ((hooksEnabled && messageBus) || permissionRequestGrant) {
+            // Not in a one-shot AUTO run: the classifier stops judging there after
+            // a few blocks, so a hook could approve what it blocked or would have
+            // blocked. Nor for what a one-shot Plan run blocks, whatever mode the
+            // subagent that calls it has.
+            const hookMayDecide =
+              !isNonInteractive ||
+              allowsStreamJsonApproval ||
+              (approvalMode !== ApprovalMode.AUTO &&
+                (planShellDecision.classification === 'not-applicable'
+                  ? !isPlanModeBlocked(
+                      this.config.getSessionApprovalMode() ===
+                        ApprovalMode.PLAN,
+                      isExitPlanModeTool,
+                      isAskUserQuestionTool,
+                      planModeDetails,
+                      isEnterPlanModeTool,
+                    )
+                  : planShellDecision.classification !== 'unknown'));
+            if (
+              hookMayDecide &&
+              ((hooksEnabled && messageBus) || permissionRequestGrant)
+            ) {
               const permissionMode = String(this.config.getApprovalMode());
               const hookResult: PermissionRequestHookResult =
                 permissionRequestGrant
@@ -4952,18 +4848,23 @@ export class CoreToolScheduler {
                       shouldAllow: true,
                       updatedPermissions: permissionRequestGrant,
                     }
-                  : await this.withToolApiTiming(reqInfo, () =>
-                      runInRequestGoalContext(reqInfo, () =>
-                        firePermissionRequestHook(
-                          messageBus,
-                          canonicalName,
-                          (reqInfo.args as Record<string, unknown>) || {},
-                          permissionMode,
-                          undefined,
-                          signal,
-                          this.hookOwners.get(reqInfo.callId),
+                  : await runInToolCallContext(
+                      reqInfo.prompt_id,
+                      reqInfo.callId,
+                      () =>
+                        this.withToolApiTiming(reqInfo, () =>
+                          runInRequestGoalContext(reqInfo, () =>
+                            firePermissionRequestHook(
+                              messageBus,
+                              canonicalName,
+                              (reqInfo.args as Record<string, unknown>) || {},
+                              permissionMode,
+                              undefined,
+                              signal,
+                              this.hookOwners.get(reqInfo.callId),
+                            ),
+                          ),
                         ),
-                      ),
                     );
               if (
                 this.cancelPreExecutionIfAborted(
@@ -4975,6 +4876,10 @@ export class CoreToolScheduler {
                 continue;
               }
 
+              if (portableAllow && !hookResult.hasDecision) {
+                hookResult.hasDecision = true;
+                hookResult.shouldAllow = true;
+              }
               // A deny always applies. An allow never replaces a confirmation
               // the user must give (an interactive tool, a PreToolUse 'ask', or
               // an escalation from the deterministic destructive guard); under
@@ -5061,7 +4966,11 @@ export class CoreToolScheduler {
                       reqInfo.callId,
                       approval.outcome,
                     );
-                    this.setToolCallOutcome(reqInfo.callId, approval.outcome);
+                    this.setToolCallOutcome(
+                      reqInfo.callId,
+                      approval.outcome,
+                      'hook',
+                    );
                     if (hookResult.updatedPermissions?.length) {
                       this.approvedHookPermissionUpdates.set(
                         reqInfo.callId,
@@ -5074,11 +4983,10 @@ export class CoreToolScheduler {
                   // A replacement input is checked from the start of the
                   // permission flow; the original confirmation is dropped.
                   if (hookResult.updatedInput) {
-                    const rebuilt = this.rebuildWithPermissionRequestInput(
+                    const rebuilt = this.rebuildWithReplacementInput(
                       reqInfo,
                       toolCall.tool,
                       hookResult.updatedInput,
-                      toolSpan,
                     );
                     if (rebuilt) {
                       permissionRequestGrants.set(
@@ -5112,6 +5020,7 @@ export class CoreToolScheduler {
                         'not_started',
                       ),
                     );
+                    setToolSpanApproval(toolSpan, 'denied', 'policy');
                     setToolSpanFailure(
                       toolSpan,
                       TOOL_FAILURE_KIND_PERMISSION_DENIED,
@@ -5147,6 +5056,7 @@ export class CoreToolScheduler {
                   this.setToolCallOutcome(
                     reqInfo.callId,
                     ToolConfirmationOutcome.ProceedOnce,
+                    'hook',
                   );
                   if (hookResult.updatedPermissions?.length) {
                     this.approvedHookPermissionUpdates.set(
@@ -5196,6 +5106,7 @@ export class CoreToolScheduler {
                       'not_started',
                     ),
                   );
+                  setToolSpanApproval(toolSpan, 'denied', 'hook');
                   setToolSpanFailure(
                     toolSpan,
                     TOOL_FAILURE_KIND_PERMISSION_HOOK_DENIED,
@@ -5205,6 +5116,43 @@ export class CoreToolScheduler {
                 }
                 continue;
               }
+            }
+
+            // A direct stream-JSON run can use a hook above. A host can
+            // answer requests here only after sending initialize.
+            if (
+              isNonInteractive &&
+              (!allowsStreamJsonApproval || !this.config.getSdkMode())
+            ) {
+              const errorMessage =
+                planShellDecision.classification === 'unknown'
+                  ? planShellDecision.noApprovalMessage
+                  : modAsk
+                    ? `MariaDB Shell Agent could not ask the user to confirm "${reqInfo.name}" in non-interactive mode, so it was not run. ${modAsk}`
+                    : `Tool "${reqInfo.name}" was not run: it needs the user's confirmation, which this non-interactive run cannot ask for, so calling it again will be declined the same way. Tell the user what you could not do.`;
+              if (planShellDecision.classification === 'unknown') {
+                rejectPlanShell(errorMessage);
+                continue;
+              }
+              this.setStatusInternal(reqInfo.callId, 'error', {
+                ...createErrorResponse(
+                  reqInfo,
+                  new Error(errorMessage),
+                  ToolErrorType.EXECUTION_DENIED,
+                  'not_started',
+                ),
+                // No approval mode answers for a hook or Mod that asked a person.
+                ...(!preToolUseAsk &&
+                  !needsRuleOrHook && { approvalRequired: true as const }),
+              });
+              setToolSpanApproval(toolSpan, 'denied', 'policy');
+              setToolSpanFailure(
+                toolSpan,
+                TOOL_FAILURE_KIND_NON_INTERACTIVE_DENIED,
+                TOOL_SPAN_STATUS_NON_INTERACTIVE_DENIED,
+              );
+              this.finalizeToolSpan(reqInfo.callId);
+              continue;
             }
 
             // Background agents can't show interactive prompts.
@@ -5228,6 +5176,7 @@ export class CoreToolScheduler {
                   'not_started',
                 ),
               );
+              setToolSpanApproval(toolSpan, 'denied', 'policy');
               setToolSpanFailure(
                 toolSpan,
                 TOOL_FAILURE_KIND_BACKGROUND_AGENT_DENIED,
@@ -5253,6 +5202,7 @@ export class CoreToolScheduler {
                   'not_started',
                 ),
               );
+              setToolSpanApproval(toolSpan, 'denied', 'policy');
               setToolSpanFailure(
                 toolSpan,
                 TOOL_FAILURE_KIND_PERMISSION_DENIED,
@@ -5306,18 +5256,6 @@ export class CoreToolScheduler {
               }
             }
 
-            // Allow IDE to resolve confirmation
-            if (
-              confirmationDetails.type !== 'edit' ||
-              !confirmationDetails.skipIdeDiff
-            ) {
-              this.openIdeDiffIfEnabled(
-                confirmationDetails,
-                reqInfo.callId,
-                signal,
-              );
-            }
-
             const originalOnConfirm = confirmationDetails.onConfirm;
             const invocationContext = getInvocationContext();
             const channelWorkflowOrigin = getChannelWorkflowOrigin();
@@ -5339,17 +5277,19 @@ export class CoreToolScheduler {
                   invocationContext,
                   async () => {
                     await runInRequestGoalContext(reqInfo, async () => {
+                      const currentCall = this.toolCalls.find(
+                        (call) =>
+                          call.request.callId === reqInfo.callId &&
+                          call.status === 'awaiting_approval' &&
+                          call.confirmationDetails.onConfirm ===
+                            wrappedConfirmationDetails.onConfirm,
+                      ) as WaitingToolCall | undefined;
+                      if (!currentCall) return;
                       if (
                         planShellDecision.classification !== 'not-applicable'
                       ) {
                         if (planShellResponseClaimed) return;
                         planShellResponseClaimed = true;
-                        const currentCall = this.toolCalls.find(
-                          (call) =>
-                            call.request.callId === reqInfo.callId &&
-                            call.status === 'awaiting_approval',
-                        ) as WaitingToolCall | undefined;
-                        if (!currentCall) return;
                         const approval = await validatePlanModeShellApproval({
                           config: this.config,
                           decision: planShellDecision,
@@ -5360,6 +5300,7 @@ export class CoreToolScheduler {
                           outcome,
                           payload,
                         });
+                        if (!this.toolCalls.includes(currentCall)) return;
                         await this.handleConfirmationResponse(
                           reqInfo.callId,
                           originalOnConfirm,
@@ -5387,6 +5328,11 @@ export class CoreToolScheduler {
               'awaiting_approval',
               wrappedConfirmationDetails,
             );
+            void this.openIdeDiffIfEnabled(
+              wrappedConfirmationDetails,
+              reqInfo.callId,
+              signal,
+            );
 
             // Open blocked_on_user span as a child of the tool span — covers
             // the entire awaiting_approval phase, including any
@@ -5396,6 +5342,7 @@ export class CoreToolScheduler {
             const blockedSpan = startToolBlockedOnUserSpan(toolSpan, {
               tool_name: canonicalName,
               call_id: reqInfo.callId,
+              prompt_id: reqInfo.prompt_id,
             });
             this.blockedSpans.set(reqInfo.callId, blockedSpan);
 
@@ -5404,29 +5351,26 @@ export class CoreToolScheduler {
               void this.withToolApiTiming(
                 reqInfo,
                 () =>
-                  fireNotificationHook(
-                    messageBus,
-                    `MariaDB Shell Agent needs your permission to use ${reqInfo.name}`,
-                    NotificationType.PermissionPrompt,
-                    'Permission needed',
-                    undefined,
-                    this.hookOwners.get(reqInfo.callId),
+                  withHookTerminalSequenceCondition(
+                    this.schedulerOptions
+                      .shouldEmitPermissionPromptTerminalSequence,
+                    () =>
+                      fireNotificationHook(
+                        messageBus,
+                        `MariaDB Shell Agent needs your permission to use ${reqInfo.name}`,
+                        NotificationType.PermissionPrompt,
+                        'Permission needed',
+                        undefined,
+                        this.hookOwners.get(reqInfo.callId),
+                      ),
                   ),
                 undefined,
                 new PermissionNotificationTiming(),
-              )
-                .then(({ terminalSequence }) => {
-                  if (terminalSequence) {
-                    this.schedulerOptions.onPermissionPromptTerminalSequence?.(
-                      terminalSequence,
-                    );
-                  }
-                })
-                .catch((error) => {
-                  debugLogger.warn(
-                    `Permission prompt notification hook failed: ${error instanceof Error ? error.message : String(error)}`,
-                  );
-                });
+              ).catch((error) => {
+                debugLogger.warn(
+                  `Permission prompt notification hook failed: ${error instanceof Error ? error.message : String(error)}`,
+                );
+              });
             }
           }
         } catch (error) {
@@ -5440,6 +5384,7 @@ export class CoreToolScheduler {
             // If this tool was waiting on the user, end the blocked span
             // as aborted before the tool span itself.
             this.finalizeBlockedSpan(reqInfo.callId, 'aborted', 'system');
+            setToolSpanApproval(toolSpan, 'aborted', 'system');
             setToolSpanCancelled(toolSpan);
             this.finalizeToolSpan(reqInfo.callId);
             continue;
@@ -5451,9 +5396,7 @@ export class CoreToolScheduler {
           // tools/priorReadEnforcement.ts). When present, surface
           // that code instead of collapsing every confirmation-time
           // failure into UNHANDLED_EXCEPTION.
-          const explicitErrorType = (
-            error as { errorType?: ToolErrorType } | undefined
-          )?.errorType;
+          const explicitErrorType = thrownToolErrorType(error);
           this.setStatusInternal(
             reqInfo.callId,
             'error',
@@ -5465,14 +5408,10 @@ export class CoreToolScheduler {
             ),
           );
           // Non-aborted catch is a system error (e.g. getConfirmationDetails
-          // threw). 'error' decision keeps it distinct from user 'cancel'
-          // counts in dashboards.
+          // threw) unless the tool threw a structured denial. 'error' keeps it
+          // distinct from user 'cancel' counts in dashboards.
           this.finalizeBlockedSpan(reqInfo.callId, 'error', 'system');
-          setToolSpanFailure(
-            toolSpan,
-            TOOL_FAILURE_KIND_TOOL_EXCEPTION,
-            error instanceof Error ? error.message : String(error),
-          );
+          applyApprovalErrorToolSpanStatus(toolSpan, error);
           this.finalizeToolSpan(reqInfo.callId);
         }
       }
@@ -5569,20 +5508,29 @@ export class CoreToolScheduler {
       );
     }
 
+    const { confirmationDetails } = toolCall as WaitingToolCall;
     const claimsAskUserQuestionResponse =
       toolCall.tool instanceof AskUserQuestionTool &&
-      (toolCall as WaitingToolCall).confirmationDetails.type ===
-        'ask_user_question';
+      confirmationDetails.type === 'ask_user_question';
     if (
-      claimsAskUserQuestionResponse &&
-      this.askUserQuestionResponseClaims.has(callId)
+      this.approvalClaims.has(confirmationDetails) ||
+      (claimsAskUserQuestionResponse &&
+        this.askUserQuestionResponseClaims.has(callId))
     ) {
       return;
     }
     if (claimsAskUserQuestionResponse) {
       this.askUserQuestionResponseClaims.add(callId);
     }
+    const hasHostInput = payload?.updatedInput !== undefined;
+    // The IDE and the host can both answer the same stream-JSON confirmation.
+    const claimsApproval =
+      isApproveOutcome(outcome) &&
+      (hasHostInput ||
+        this.config.getInputFormat?.() === InputFormat.STREAM_JSON);
+    if (claimsApproval) this.approvalClaims.add(confirmationDetails);
 
+    const batch = this.activeRequest;
     try {
       await this._handleConfirmationResponseInner(
         callId,
@@ -5604,64 +5552,52 @@ export class CoreToolScheduler {
       // attemptExecutionOfScheduledCalls is NOT covered by this catch
       // (see below). Each sister tool owns and terminalizes failures in
       // executeSingleToolCall, so none can be mis-attributed to A's span.
-      //
-      // Branch on signal.aborted so a throw caused by the abort signal
-      // (e.g. ModifyWithEditor child interrupted by Ctrl+C) lands as
-      // 'aborted'/'system' + UNSET status — matching the sister catch
-      // in `_schedule:1797` and the dashboard intent of separating
-      // user/system aborts from real exceptions (#4321 review-2 wenshao).
-      const aborted = signal.aborted;
-      if (aborted) {
-        this.setStatusInternal(
-          callId,
-          'cancelled',
-          'Tool call cancelled by user.',
-          'not_started',
-        );
-      } else {
-        this.setStatusInternal(
-          callId,
-          'error',
-          createErrorResponse(
-            toolCall.request,
-            error instanceof Error ? error : new Error(String(error)),
-            ToolErrorType.UNHANDLED_EXCEPTION,
-            'not_started',
-          ),
-        );
+      if (
+        this.activeRequest === batch &&
+        (!claimsApproval ||
+          this.isCurrentConfirmation(callId, confirmationDetails))
+      ) {
+        this.failConfirmation(toolCall.request, signal, error);
       }
-      this.finalizeBlockedSpan(callId, aborted ? 'aborted' : 'error', 'system');
-      const toolSpan = this.toolSpans.get(callId);
-      if (toolSpan) {
-        if (aborted) {
-          setToolSpanCancelled(toolSpan);
-        } else {
-          setToolSpanFailure(
-            toolSpan,
-            TOOL_FAILURE_KIND_TOOL_EXCEPTION,
-            error instanceof Error ? error.message : String(error),
-          );
-        }
-      }
-      this.finalizeToolSpan(callId);
-      // Surface the failure in application logs even though we re-throw.
-      // The trace backend captures it via the span, but operators
-      // grepping logs by callId would otherwise see nothing if the
-      // caller doesn't log the rejection itself (#4321 review-5
-      // wenshao Suggestion).
-      debugLogger.warn(
-        `handleConfirmationResponse failed for ${callId}: ${error instanceof Error ? error.message : String(error)}`,
-      );
       throw error;
     } finally {
       if (claimsAskUserQuestionResponse) {
         this.askUserQuestionResponseClaims.delete(callId);
       }
+      if (claimsApproval) this.approvalClaims.delete(confirmationDetails);
     }
 
     // Execution runs outside the confirmation catch so each sister tool's
     // executeSingleToolCall owns its own terminal response and span.
+    if (this.activeRequest !== batch) return;
     await this.attemptExecutionOfScheduledCalls(signal);
+  }
+
+  private failConfirmation(
+    request: ToolCallRequestInfo,
+    signal: AbortSignal,
+    error: unknown,
+  ): void {
+    const { callId } = request;
+    if (!this.cancelPreExecutionIfAborted(callId, signal)) {
+      this.setStatusInternal(
+        callId,
+        'error',
+        createErrorResponse(
+          request,
+          error instanceof Error ? error : new Error(String(error)),
+          thrownToolErrorType(error) ?? ToolErrorType.UNHANDLED_EXCEPTION,
+          'not_started',
+        ),
+      );
+      this.finalizeBlockedSpan(callId, 'error', 'system');
+      const toolSpan = this.toolSpans.get(callId);
+      if (toolSpan) applyApprovalErrorToolSpanStatus(toolSpan, error);
+      this.finalizeToolSpan(callId);
+    }
+    debugLogger.warn(
+      `handleConfirmationResponse failed for ${callId}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 
   private async _handleConfirmationResponseInner(
@@ -5735,16 +5671,12 @@ export class CoreToolScheduler {
       if (toolSpan) {
         setToolSpanCancelled(toolSpan);
       }
-      // Explicit user Cancel takes precedence over a concurrent global
-      // abort: when both are true, treat it as an explicit cancel so
-      // dashboards counting `decision: 'aborted'` aren't polluted by
-      // benign user actions that race with shutdown.
-      const explicitCancel = outcome === ToolConfirmationOutcome.Cancel;
-      this.finalizeBlockedSpan(
-        callId,
-        explicitCancel ? 'cancel' : 'aborted',
-        explicitCancel ? this.getBlockedSource() : 'system',
+      const { decision, source } = mapCancelToBlockedDecision(
+        outcome,
+        payload?.cancelReason,
+        this.getBlockedSource(),
       );
+      this.finalizeBlockedSpan(callId, decision, source);
       this.finalizeToolSpan(callId);
     } else if (outcome === ToolConfirmationOutcome.ModifyWithEditor) {
       const waitingToolCall = toolCall as WaitingToolCall;
@@ -5822,18 +5754,31 @@ export class CoreToolScheduler {
       }
     } else {
       const waitingToolCall = toolCall as WaitingToolCall;
+      const { confirmationDetails } = waitingToolCall;
       if (
         isApproveOutcome(outcome) &&
         waitingToolCall.tool instanceof AskUserQuestionTool &&
-        waitingToolCall.confirmationDetails.type === 'ask_user_question'
+        confirmationDetails.type === 'ask_user_question'
       ) {
         this.config
           .getLlmClient?.()
           ?.recordTrustedUserAnswers(
             callId,
-            waitingToolCall.confirmationDetails.questions,
+            confirmationDetails.questions,
             payload?.answers,
           );
+      }
+      if (
+        payload?.updatedInput &&
+        (!(await this.applyHostInput(
+          waitingToolCall,
+          payload.updatedInput,
+          outcome,
+          signal,
+        )) ||
+          !this.isCurrentConfirmation(callId, confirmationDetails))
+      ) {
+        return;
       }
       // If the client provided new content, apply it before scheduling.
       if (payload?.newContent && toolCall) {
@@ -5852,16 +5797,25 @@ export class CoreToolScheduler {
       // and the three ProceedAlways* variants all close the awaiting phase.
       // The tool span itself stays open and is finalized in
       // executeSingleToolCall.
-      const decision: ToolBlockedDecision =
-        outcome === ToolConfirmationOutcome.ProceedOnce
-          ? 'proceed_once'
-          : 'proceed_always';
+      const decision = mapConfirmationOutcomeToBlockedDecision(outcome);
       this.finalizeBlockedSpan(callId, decision, this.getBlockedSource());
     }
     // attemptExecutionOfScheduledCalls is invoked by the caller
     // (handleConfirmationResponse, outside its catch) so a sister
     // tool's prelude throw can't be mis-attributed to this callId
     // (#4321 review-9 wenshao Critical).
+  }
+
+  private isCurrentConfirmation(
+    callId: string,
+    details: ToolCallConfirmationDetails,
+  ): boolean {
+    return this.toolCalls.some(
+      (call) =>
+        call.request.callId === callId &&
+        call.status === 'awaiting_approval' &&
+        call.confirmationDetails === details,
+    );
   }
 
   private recordAutoModeFallbackResolution(
@@ -5916,18 +5870,29 @@ export class CoreToolScheduler {
     callId: string,
     signal: AbortSignal,
   ) {
+    const shellSandbox = this.config.getShellExecutionSandbox?.();
     if (
       confirmationDetails.type !== 'edit' ||
+      confirmationDetails.skipIdeDiff ||
       !this.config.getIdeMode() ||
-      this.config.getExecutionEnvironment?.()
+      this.config.getExecutionEnvironment?.() ||
+      (shellSandbox &&
+        !isShellSandboxWritablePath(shellSandbox, confirmationDetails.filePath))
     ) {
       return;
     }
 
     let resolution: Awaited<ReturnType<IdeClient['openDiff']>>;
     try {
-      const ideClient = await IdeClient.getInstance();
-      if (!ideClient.isDiffingEnabled()) return;
+      const ideClient = await IdeClient.getInstance({
+        sandboxed: Boolean(shellSandbox),
+      });
+      if (
+        !ideClient.isDiffingEnabled() ||
+        !this.isCurrentConfirmation(callId, confirmationDetails)
+      ) {
+        return;
+      }
 
       resolution = await ideClient.openDiff(
         confirmationDetails.filePath,
@@ -5942,14 +5907,7 @@ export class CoreToolScheduler {
       return;
     }
 
-    // Guard: skip if the tool was already handled (e.g. by CLI
-    // confirmation).  Without this check, resolveDiffFromCli
-    // triggers this handler AND the CLI's onConfirm, causing a
-    // race where ProceedOnce overwrites ProceedAlways.
-    const still = this.toolCalls.find(
-      (c) => c.request.callId === callId && c.status === 'awaiting_approval',
-    );
-    if (!still) return;
+    if (!this.isCurrentConfirmation(callId, confirmationDetails)) return;
 
     if (resolution.status === 'accepted') {
       // When content is unchanged, skip the inline modify path so that
@@ -5959,20 +5917,12 @@ export class CoreToolScheduler {
       const userEdited =
         resolution.content != null &&
         resolution.content !== confirmationDetails.newContent;
-      await this.handleConfirmationResponse(
-        callId,
-        confirmationDetails.onConfirm,
+      await confirmationDetails.onConfirm(
         ToolConfirmationOutcome.ProceedOnce,
-        signal,
         userEdited ? { newContent: resolution.content } : undefined,
       );
     } else {
-      await this.handleConfirmationResponse(
-        callId,
-        confirmationDetails.onConfirm,
-        ToolConfirmationOutcome.Cancel,
-        signal,
-      );
+      await confirmationDetails.onConfirm(ToolConfirmationOutcome.Cancel);
     }
   }
 
@@ -6075,28 +6025,33 @@ export class CoreToolScheduler {
       // safe because the model explicitly groups independent calls in code.
       const batches = partitionToolCalls(
         callsToExecute,
-        this.hookReplacedInputCallIds,
+        this.replacedInputCallIds,
       );
 
       for (const batch of batches) {
-        if (batch.concurrent && batch.calls.length > 1) {
-          await this.runConcurrently(batch.calls, signal);
-          if (this.hasExecutingOrAwaitingApprovalCall()) {
-            return;
-          }
-        } else {
-          for (const call of batch.calls) {
-            if (
-              this.schedulerOptions.beforeToolLaunch &&
-              (await this.launchRefused(call))
-            ) {
-              continue;
-            }
-            await this.executeSingleToolCall(call, signal);
+        this.turnTiming.onSubBatchStart();
+        try {
+          if (batch.concurrent && batch.calls.length > 1) {
+            await this.runConcurrently(batch.calls, signal);
             if (this.hasExecutingOrAwaitingApprovalCall()) {
               return;
             }
+          } else {
+            for (const call of batch.calls) {
+              if (
+                this.schedulerOptions.beforeToolLaunch &&
+                (await this.launchRefused(call))
+              ) {
+                continue;
+              }
+              await this.executeSingleToolCall(call, signal);
+              if (this.hasExecutingOrAwaitingApprovalCall()) {
+                return;
+              }
+            }
           }
+        } finally {
+          this.turnTiming.onSubBatchEnd();
         }
       }
     }
@@ -6233,20 +6188,12 @@ export class CoreToolScheduler {
       const canonical = canonicalToolName(toolName);
       toolSpan = startToolSpan(
         canonical,
-        {
-          'tool.call_id': callId,
-          'gen_ai.tool.call.id': scheduledCall.request.providerCallId ?? callId,
-          call_id: callId, // legacy alias — see _schedule for context
-          tool_name: canonical, // legacy alias — see _schedule for context
-          ...(scheduledCall.request.parentCallId
-            ? {
-                'tool.parent_call_id': scheduledCall.request.parentCallId,
-              }
-            : {}),
-          ...(scheduledCall.request.source
-            ? { 'tool.source': scheduledCall.request.source }
-            : {}),
-        },
+        buildSchedulerToolSpanAttrs(
+          this.config,
+          scheduledCall.request,
+          canonical,
+          scheduledCall.tool,
+        ),
         scheduledCall.tool.description,
         scheduledCall.request.prompt_id,
       );
@@ -6395,6 +6342,7 @@ export class CoreToolScheduler {
                   blockType: r.shouldProceed ? undefined : r.blockType,
                   hasAdditionalContext: !!r.additionalContext,
                 },
+          { promptId: reqInfo.prompt_id, callId },
         ),
       ),
     );
@@ -6432,6 +6380,7 @@ export class CoreToolScheduler {
         'PreToolUse updatedInput is not supported for policy-owned tool calls, which skip the permission flow; the tool was not run.';
     }
     if (blockReason) {
+      setToolSpanApproval(toolSpan, 'denied', 'hook');
       setToolSpanFailure(
         toolSpan,
         TOOL_FAILURE_KIND_PRE_HOOK_BLOCKED,
@@ -6460,22 +6409,21 @@ export class CoreToolScheduler {
     }
     if (result.updatedInput) {
       reqInfo.args = result.updatedInput;
-      this.hookReplacedInputCallIds.add(callId);
+      this.replacedInputCallIds.add(callId);
     }
     return undefined;
   }
 
   /**
-   * Rebuild a call from a PermissionRequest hook's replacement input so the
-   * permission flow checks it from the start, as it did the input before.
-   * Returns undefined when the input is rejected; the call is then terminal.
+   * Rebuild a call from the input that a PermissionRequest hook or the host
+   * put in its place. The caller then checks its permission again. Returns
+   * undefined when the input is rejected; the call is then terminal.
    */
-  private rebuildWithPermissionRequestInput(
+  private rebuildWithReplacementInput(
     reqInfo: ToolCallRequestInfo,
     tool: AnyDeclarativeTool,
     args: Record<string, unknown>,
-    toolSpan: Span,
-  ): ValidatingToolCall | undefined {
+  ): ToolCall | undefined {
     const { callId } = reqInfo;
     const policyGate = evaluateMediaPolicyToolCall({
       config: this.config,
@@ -6496,19 +6444,122 @@ export class CoreToolScheduler {
           'not_started',
         ),
       );
-      setToolSpanFailure(
-        toolSpan,
-        TOOL_FAILURE_KIND_TOOL_EXCEPTION,
-        policyGate.message,
-      );
+      this.finalizeBlockedSpan(callId, 'error', 'system');
+      const toolSpan = this.toolSpans.get(callId);
+      if (toolSpan) {
+        setToolSpanFailure(
+          toolSpan,
+          TOOL_FAILURE_KIND_TOOL_EXCEPTION,
+          policyGate.message,
+        );
+      }
       this.finalizeToolSpan(callId);
       return undefined;
     }
     if (!this.setArgsInternal(callId, policyGate.args)) return undefined;
-    this.hookReplacedInputCallIds.add(callId);
-    return this.toolCalls.find(
-      (call): call is ValidatingToolCall =>
-        call.request.callId === callId && call.status === 'validating',
+    this.replacedInputCallIds.add(callId);
+    return this.toolCalls.find((call) => call.request.callId === callId);
+  }
+
+  /**
+   * Give a waiting call the input that the host approved in place of the
+   * original. It is checked like any input, but the host's answer already
+   * confirms it. Returns false when the call ended instead.
+   */
+  private async applyHostInput(
+    { request, tool, confirmationDetails }: WaitingToolCall,
+    input: Record<string, unknown>,
+    outcome: ToolConfirmationOutcome,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const { callId } = request;
+    try {
+      const call = this.rebuildWithReplacementInput(request, tool, input);
+      if (call?.status !== 'awaiting_approval') return false;
+      const approval = await checkHostInputApproval({
+        config: this.config,
+        toolName: call.request.name,
+        invocation: call.invocation,
+        signal,
+        hasExplicitAsk: this.preToolUseAsks.has(callId),
+        checkPermission: () => this.checkPermission(call, signal),
+        evaluateAuto: (flow) => this.evaluateCallInAutoMode(call, flow, signal),
+      });
+      if (!this.isCurrentConfirmation(callId, confirmationDetails)) {
+        return false;
+      }
+      if (approval.kind === 'aborted') {
+        this.cancelPreExecutionIfAborted(callId, signal);
+        return false;
+      }
+      if (approval.kind === 'denied') {
+        this.denyByPermission(call.request, approval.message);
+        return false;
+      }
+      if (approval.details) await approval.details.onConfirm(outcome);
+      return true;
+    } catch (error) {
+      if (this.isCurrentConfirmation(callId, confirmationDetails)) {
+        this.failConfirmation(request, signal, error);
+      }
+      return false;
+    }
+  }
+
+  private denyByPermission(request: ToolCallRequestInfo, message?: string) {
+    const { callId, name } = request;
+    this.setStatusInternal(
+      callId,
+      'error',
+      createErrorResponse(
+        request,
+        new Error(message ?? `Tool "${name}" is denied.`),
+        ToolErrorType.EXECUTION_DENIED,
+        'not_started',
+      ),
+    );
+    this.finalizeBlockedSpan(callId, 'error', 'system');
+    const toolSpan = this.toolSpans.get(callId);
+    if (toolSpan) {
+      setToolSpanApproval(toolSpan, 'denied', 'policy');
+      setToolSpanFailure(
+        toolSpan,
+        TOOL_FAILURE_KIND_PERMISSION_DENIED,
+        TOOL_SPAN_STATUS_PERMISSION_DENIED,
+      );
+    }
+    this.finalizeToolSpan(callId);
+  }
+
+  private checkPermission(
+    { request, tool, invocation }: ValidatingToolCall | WaitingToolCall,
+    signal: AbortSignal,
+  ): Promise<ToolCallPermission> {
+    return runInRequestGoalContext(request, () =>
+      checkToolCallPermission({
+        config: this.config,
+        callId: request.callId,
+        name: request.name,
+        tool,
+        invocation,
+        modToolCheck: this.schedulerOptions.modToolCheck,
+        canPrompt: () => this.canPromptForPreToolUseAsk(),
+        signal,
+      }),
+    );
+  }
+
+  private evaluateCallInAutoMode(
+    { request, invocation }: ValidatingToolCall | WaitingToolCall,
+    flow: PermissionFlowResult,
+    signal: AbortSignal,
+  ) {
+    return this.withToolApiTiming(request, () =>
+      runInRequestGoalContext(request, () =>
+        this.turnTiming.wrapAutoReview(request.callId, () =>
+          evaluateToolCallInAutoMode(this.config, invocation, flow, signal),
+        ),
+      ),
     );
   }
 
@@ -6539,7 +6590,8 @@ export class CoreToolScheduler {
     const isNonInteractive =
       !this.config.isInteractive() &&
       !this.config.getExperimentalZedIntegration() &&
-      this.config.getInputFormat() !== InputFormat.STREAM_JSON;
+      (this.config.getInputFormat() !== InputFormat.STREAM_JSON ||
+        !this.config.getSdkMode());
     if (isNonInteractive) {
       return false;
     }
@@ -6651,8 +6703,10 @@ export class CoreToolScheduler {
       );
       observeSyntheticProducer(errorResponse);
       this.setStatusInternal(callId, 'error', errorResponse);
-      setToolSpanFailure(
+      setToolSpanApprovalFailure(
         span,
+        'denied',
+        'hook',
         TOOL_FAILURE_KIND_PRE_HOOK_BLOCKED,
         TOOL_SPAN_STATUS_PRE_HOOK_BLOCKED,
       );
@@ -6698,13 +6752,32 @@ export class CoreToolScheduler {
         );
         observeSyntheticProducer(errorResponse);
         this.setStatusInternal(callId, 'error', errorResponse);
-        setToolSpanFailure(
+        setToolSpanApprovalFailure(
           span,
+          'denied',
+          'policy',
           TOOL_FAILURE_KIND_INVOCATION_GUARD_DENIED,
           TOOL_SPAN_STATUS_INVOCATION_GUARD_DENIED,
         );
         return;
       }
+    }
+
+    const cancelReason = this.schedulerOptions.cancelToolCall?.(
+      scheduledCall.request,
+    );
+    if (cancelReason !== undefined) {
+      const cancelledResponse = createCancelledResponse(
+        scheduledCall.request,
+        cancelReason,
+        'not_started',
+      );
+      observeSyntheticProducer(cancelledResponse);
+      this.setStatusInternal(callId, 'cancelled', cancelledResponse);
+      if (this.toolSpans.has(callId)) {
+        setToolSpanCancelled(span);
+      }
+      return;
     }
 
     const hookPermissionUpdates =
@@ -6808,6 +6881,7 @@ export class CoreToolScheduler {
         : Math.round(performance.now() - executionStartedAt);
     };
     let producerToolResult: ToolResult | null | undefined;
+    let hookReplacedOutput = false;
     let normalizedEmptyChars: number | undefined;
     let appliedOutputBudget:
       | { value: number; source: ToolOutputBudgetSource }
@@ -6949,14 +7023,16 @@ export class CoreToolScheduler {
         };
         this.safelyAddToolArgumentsAttributes(span, invocation.params);
         promise = todoWorkChainContext.run(todoWorkChainId, () =>
-          promptIdContext.run(scheduledCall.request.prompt_id, () => {
+          runInToolCallContext(scheduledCall.request.prompt_id, callId, () => {
             // Keep this transition and execution span at the invocation
             // boundary so setup failures remain not_started.
             executionStartedAt = performance.now();
             this.setStatusInternal(callId, 'executing');
+            this.turnTiming.onExecutionStart(callId, executionStartedAt);
             execSpan = startToolExecutionSpan({
               toolName: canonicalName,
               callId,
+              promptId: scheduledCall.request.prompt_id,
             });
             executionStatus = 'error';
             const execute = () => {
@@ -6998,14 +7074,16 @@ export class CoreToolScheduler {
       } else {
         this.safelyAddToolArgumentsAttributes(span, invocation.params);
         promise = todoWorkChainContext.run(todoWorkChainId, () =>
-          promptIdContext.run(scheduledCall.request.prompt_id, () => {
+          runInToolCallContext(scheduledCall.request.prompt_id, callId, () => {
             // Keep this transition and execution span at the invocation
             // boundary so setup failures remain not_started.
             executionStartedAt = performance.now();
             this.setStatusInternal(callId, 'executing');
+            this.turnTiming.onExecutionStart(callId, executionStartedAt);
             execSpan = startToolExecutionSpan({
               toolName: canonicalName,
               callId,
+              promptId: scheduledCall.request.prompt_id,
             });
             executionStatus = 'error';
             const execute = () => {
@@ -7021,6 +7099,7 @@ export class CoreToolScheduler {
                     )
                   : undefined;
               if (claimed) {
+                this.turnTiming.markPreDispatchedClaimed(callId);
                 preDispatched = claimed;
                 return claimed.awaitResult(execSignal);
               }
@@ -7123,12 +7202,27 @@ export class CoreToolScheduler {
       if (toolResult.hookStopReason !== undefined) {
         this.hookStopReasons.set(callId, toolResult.hookStopReason);
       }
+      const availableOutputFiles = (processedFiles?: string[]) => {
+        // A scheduler write refusal leaves the producer's fallback available.
+        // An explicitly empty producer file list still takes precedence.
+        if (
+          processedFiles &&
+          (processedFiles.length > 0 ||
+            toolResult.persistedOutputFiles !== undefined)
+        ) {
+          return processedFiles;
+        }
+        return toolResult.fallbackPersistedOutputFiles ?? processedFiles;
+      };
       observeProducerOutput = (
         response: CoreToolCallResponseInfo,
         replacement = false,
       ) => {
+        // A hook's replacement is budgeted like any output, but the producer's
+        // size and recovery facts describe the output it replaced.
+        const producerReplaced = replacement || hookReplacedOutput;
         const rawSize =
-          replacement ||
+          producerReplaced ||
           producerToolResult?.rawOutputSize === null ||
           producerToolResult?.error !== undefined
             ? undefined
@@ -7153,7 +7247,8 @@ export class CoreToolScheduler {
                 : 'native',
             rawSize,
             truncated:
-              !replacement && producerToolResult?.truncatedByProducer === true
+              !producerReplaced &&
+              producerToolResult?.truncatedByProducer === true
                 ? true
                 : budgetReduced
                   ? true
@@ -7167,8 +7262,12 @@ export class CoreToolScheduler {
               : undefined,
           }),
           {
-            text: replacement ? undefined : producerToolResult?.recoveryText,
+            text: producerReplaced
+              ? undefined
+              : producerToolResult?.recoveryText,
             persistedOutputFiles: response.persistedOutputFiles,
+            fallbackPersistedOutputFiles:
+              producerToolResult?.fallbackPersistedOutputFiles,
           },
         );
         try {
@@ -7212,11 +7311,12 @@ export class CoreToolScheduler {
                 : []),
             ]);
           const inputArtifact = toolResultBoundaryArtifact(
-            producerToolResult?.persistedOutputFiles,
+            producerToolResult?.persistedOutputFiles ??
+              producerToolResult?.fallbackPersistedOutputFiles,
             producerToolResult?.artifacts,
           );
           const outputArtifact = toolResultBoundaryArtifact(
-            response.persistedOutputFiles,
+            availableOutputFiles(response.persistedOutputFiles),
             response.artifacts,
           );
           let mutated: boolean | undefined;
@@ -7339,6 +7439,7 @@ export class CoreToolScheduler {
                 this.hookOwners.get(callId),
               ),
             this.postToolUseFailureEndMeta,
+            { promptId: scheduledCall.request.prompt_id, callId },
           );
           if (cancelIfFinished(cancelMessage)) return;
 
@@ -7359,7 +7460,8 @@ export class CoreToolScheduler {
           cancelMessage,
           executionStatus,
           failureHookArtifacts,
-          toolResult.persistedOutputFiles,
+          toolResult.persistedOutputFiles ??
+            toolResult.fallbackPersistedOutputFiles,
           undefined,
           typeof toolResult.llmContent === 'string' &&
             toolResult.interruptedBeforeCompletion
@@ -7404,7 +7506,7 @@ export class CoreToolScheduler {
                 cancelledAfterCompletionMessage(signal),
                 executionStatus,
                 artifacts,
-                preserved?.persistedOutputFiles,
+                availableOutputFiles(preserved?.persistedOutputFiles),
                 preserved?.visionBridgeNotice,
               );
         observeProducerOutput(cancelledResponse, cancelledResponse !== result);
@@ -7467,26 +7569,8 @@ export class CoreToolScheduler {
                     this.hookOwners.get(callId),
                   ),
               ),
-            (r) => {
-              if (r.waitInterrupted) return { waitInterrupted: true };
-              return r.hookError
-                ? {
-                    success: false,
-                    error: r.hookError,
-                    // Hook transport failures do NOT halt the post-execution
-                    // flow (firePostToolUseHook returns shouldStop:false with
-                    // a hookError). Mirror the PreToolUse fix so the span
-                    // matches runtime semantics (#4321 review-2 DeepSeek
-                    // Suggestion).
-                    shouldStop: false,
-                  }
-                : {
-                    success: true,
-                    shouldStop: r.shouldStop || r.endsTurn === true,
-                    hasAdditionalContext: !!r.additionalContext,
-                    blockType: r.shouldStop || r.endsTurn ? 'stop' : undefined,
-                  };
-            },
+            postToolUseEndMeta,
+            { promptId: scheduledCall.request.prompt_id, callId },
           );
           if (cancelIfFinished()) return;
           if (postHookResult.endsTurn) {
@@ -7498,12 +7582,8 @@ export class CoreToolScheduler {
 
           // Capture additional context from hook; appended after the
           // model-facing truncation below.
-          if (postHookResult.additionalContext) {
-            postToolUseAdditionalContext = postHookResult.additionalContext;
-          }
-          if (postHookResult.artifacts && postHookResult.artifacts.length > 0) {
-            postToolUseArtifacts = postHookResult.artifacts;
-          }
+          postToolUseAdditionalContext = postHookResult.additionalContext;
+          postToolUseArtifacts = postHookResult.artifacts;
 
           // Check if hook requested to stop execution
           if (postHookResult.shouldStop) {
@@ -7534,6 +7614,11 @@ export class CoreToolScheduler {
             );
             return;
           }
+          if (postHookResult.updatedToolOutput !== undefined) {
+            content = postHookResult.updatedToolOutput;
+            persistedOutputFiles = undefined;
+            hookReplacedOutput = true;
+          }
         }
 
         // Universal post-execution truncation gate — persists oversized
@@ -7542,7 +7627,7 @@ export class CoreToolScheduler {
           callId,
           toolName,
           content,
-          toolResult.outputBudgetApplied === true,
+          !hookReplacedOutput && toolResult.outputBudgetApplied === true,
           scheduledCall.request.prompt_id,
         );
         if (cancelIfFinished()) return;
@@ -7840,7 +7925,13 @@ export class CoreToolScheduler {
           getModelFacingToolName(scheduledCall.request),
           callId,
           content,
-          { recoveryText: toolResult.recoveryText, persistedOutputFiles },
+          {
+            recoveryText: toolResult.recoveryText,
+            persistedOutputFiles,
+            fallbackPersistedOutputFiles:
+              toolResult.fallbackPersistedOutputFiles,
+            skillRestoreEffects: toolResult.skillRestoreEffects,
+          },
         );
         const processedImages = await this.processToolResultImages(
           convertedResponse,
@@ -8061,6 +8152,7 @@ export class CoreToolScheduler {
                 this.hookOwners.get(callId),
               ),
             this.postToolUseFailureEndMeta,
+            { promptId: scheduledCall.request.prompt_id, callId },
           );
           if (cancelIfFinished()) return;
           if (failureHookResult.endsTurn) {
@@ -8413,9 +8505,7 @@ export class CoreToolScheduler {
       // differ.
       const executionThrew =
         !executionSettled && executionStatus !== 'not_started';
-      const explicitErrorType = (
-        executionError as { errorType?: ToolErrorType } | undefined
-      )?.errorType;
+      const explicitErrorType = thrownToolErrorType(executionError);
       const executionTimedOut =
         executionThrew && explicitErrorType === ToolErrorType.EXECUTION_TIMEOUT;
       const aborted = signal.aborted && !executionTimedOut;
@@ -8498,6 +8588,7 @@ export class CoreToolScheduler {
                 this.hookOwners.get(callId),
               ),
             this.postToolUseFailureEndMeta,
+            { promptId: scheduledCall.request.prompt_id, callId },
           );
           if (cancelIfFinished(cancelMessage)) return;
 
@@ -8550,6 +8641,7 @@ export class CoreToolScheduler {
                 this.hookOwners.get(callId),
               ),
             this.postToolUseFailureEndMeta,
+            { promptId: scheduledCall.request.prompt_id, callId },
           );
           if (cancelIfFinished(cancelMessage)) return;
           if (failureHookResult.endsTurn) {
@@ -8601,11 +8693,7 @@ export class CoreToolScheduler {
         // it must not inherit the producer's raw size or budget attribution.
         observeProducerOutput(errorResponse, true);
         this.setStatusInternal(callId, 'error', errorResponse);
-        setToolSpanFailure(
-          span,
-          TOOL_FAILURE_KIND_TOOL_EXCEPTION,
-          TOOL_SPAN_STATUS_TOOL_EXCEPTION,
-        );
+        applyExecutionErrorToolSpanStatus(span, exceptionErrorType);
       }
     } finally {
       if (preDispatched && !preDispatchedCommitted) {
@@ -8825,6 +8913,8 @@ export class CoreToolScheduler {
             : { ...call, response: { ...call.response, hookStopReason } };
         });
 
+        const { beforeHookContexts } = this.schedulerOptions;
+        if (beforeHookContexts) await beforeHookContexts();
         // After PostToolBatch so a batch stop cannot erase it, and before the
         // final budget so the batch/send caps still bound it. A call whose
         // turn is aborted before its result is recorded keeps its output but
@@ -8923,6 +9013,9 @@ export class CoreToolScheduler {
             attachToolOutputProvenance(
               call.response.responseParts,
               provenance ?? {
+                ...(call.response.approvalRequired && {
+                  approvalRequired: true as const,
+                }),
                 callId: call.request.callId,
                 toolName: getModelFacingToolName(call.request),
                 promptId: call.request.prompt_id,
@@ -9021,12 +9114,14 @@ export class CoreToolScheduler {
         // next tool call arrived (#9420). Placed immediately before the
         // callback (no await in between) so the clear and the history commit
         // land in the same React render.
+        this.turnTiming.completeBatch(completedCalls);
         this.notifyToolCallsUpdate();
         if (this.onAllToolCallsComplete) {
           await this.onAllToolCallsComplete(completedCalls);
         }
       } finally {
         try {
+          this.turnTiming.abortBatch();
           // Completion callbacks and output-budget transforms are external
           // failure points. Never leave the one span deliberately deferred
           // for PostToolBatch open when one of them throws.
@@ -9289,7 +9384,11 @@ export class CoreToolScheduler {
     }
   }
 
-  private setToolCallOutcome(callId: string, outcome: ToolConfirmationOutcome) {
+  private setToolCallOutcome(
+    callId: string,
+    outcome: ToolConfirmationOutcome,
+    source?: ToolApprovalSource,
+  ) {
     this.toolCalls = this.toolCalls.map((call) => {
       if (call.request.callId !== callId) return call;
       return {
@@ -9297,6 +9396,14 @@ export class CoreToolScheduler {
         outcome,
       };
     });
+    const toolSpan = this.toolSpans.get(callId);
+    if (toolSpan) {
+      const mapped =
+        source === 'auto' || source === 'policy'
+          ? 'auto_approved'
+          : mapConfirmationOutcomeToApproval(outcome);
+      setToolSpanApproval(toolSpan, mapped, source);
+    }
   }
 
   private async autoApproveCompatiblePendingTools(
@@ -9348,8 +9455,13 @@ export class CoreToolScheduler {
         ) {
           continue;
         }
-        const { finalPermission, pmForcedAsk, pmCtx, requiresUserInteraction } =
-          flowResult;
+        const {
+          finalPermission,
+          pmForcedAsk,
+          pmExplicitAllow,
+          pmCtx,
+          requiresUserInteraction,
+        } = flowResult;
 
         if (requiresUserInteraction) {
           continue;
@@ -9358,47 +9470,53 @@ export class CoreToolScheduler {
         // Preserve this contract for future invocation implementations.
         // Named-workspace confirmations are excluded by hideAlwaysAllow above.
         const forceAutoReviewForAllow =
+          finalPermission === 'allow' &&
           this.config.getApprovalMode() === ApprovalMode.AUTO &&
-          shouldRequireAutoModeReviewForAllow(
+          (await shouldRequireAutoModeReviewForAllow(
             pendingTool.invocation,
             pmCtx,
             pendingTool.request.name,
             this.config,
-          );
+            pmExplicitAllow,
+          ));
+        if (!isActive()) return;
+        if (!this.toolCalls.includes(pendingTool)) continue;
+        if (
+          this.cancelPreExecutionIfAborted(pendingTool.request.callId, signal)
+        ) {
+          continue;
+        }
 
         if (finalPermission === 'allow' && forceAutoReviewForAllow) {
           debugLogger.info(
             `Auto mode: pending L4 allow requires AUTO review for ${pendingTool.request.name}`,
           );
-          const actionFingerprint = getAutoModeActionFingerprint(
-            pendingTool.request.name,
-            toolParams,
-            this.config.getCwd(),
-          );
-          const { denialState, fallback } = prepareAutoModeFallback(
-            this.config,
-            actionFingerprint,
-          );
-          const llmClient = this.config.getLlmClient?.();
-          const messages =
-            llmClient?.getHistoryTail(MAX_TRANSCRIPT_MESSAGES, false) ?? [];
-          const trustedUserAnswers = llmClient?.getTrustedUserAnswers?.() ?? [];
+          const { actionFingerprint, denialState, fallback, ...classifierCtx } =
+            prepareAutoModeEvaluation(
+              this.config,
+              pendingTool.request.name,
+              toolParams,
+            );
           const decision = await this.withToolApiTiming(
             pendingTool.request,
             () =>
               runInRequestGoalContext(pendingTool.request, () =>
-                evaluateAutoMode({
-                  ctx: pmCtx,
-                  pmForcedAsk,
-                  toolParams,
-                  messages,
-                  trustedUserAnswers,
-                  config: this.config,
-                  signal,
-                  skipClassifierReason: fallback.fallback
-                    ? fallback.reason
-                    : undefined,
-                }),
+                this.turnTiming.wrapAutoReview(pendingTool.request.callId, () =>
+                  evaluateAutoMode({
+                    ctx: pmCtx,
+                    pmForcedAsk,
+                    forceReview:
+                      pendingTool.invocation.requiresAutoReviewOnAllow?.() ===
+                      true,
+                    toolParams,
+                    ...classifierCtx,
+                    config: this.config,
+                    signal,
+                    skipClassifierReason: fallback.fallback
+                      ? fallback.reason
+                      : undefined,
+                  }),
+                ),
               ),
           );
           if (!isActive()) return;
@@ -9409,18 +9527,18 @@ export class CoreToolScheduler {
             continue;
           }
 
-          const outcome = applyAutoModeDecision(
-            decision,
+          const outcome = await runPermissionDeniedHooks(
             this.config,
-            denialState,
-            actionFingerprint,
-          );
-          if (
-            !this.config.getDisableAllHooks() &&
-            shouldFirePermissionDeniedForAutoMode(decision, outcome)
-          ) {
-            try {
-              await this.withToolApiTiming(pendingTool.request, async () =>
+            decision,
+            applyAutoModeDecision(
+              decision,
+              this.config,
+              denialState,
+              actionFingerprint,
+            ),
+            pendingTool.request.callId,
+            (reason) =>
+              this.withToolApiTiming(pendingTool.request, async () =>
                 runInRequestGoalContext(pendingTool.request, () =>
                   runWithHookExecutionOwner(
                     this.hookOwners.get(pendingTool.request.callId),
@@ -9431,19 +9549,14 @@ export class CoreToolScheduler {
                           pendingTool.request.name,
                           toolParams,
                           pendingTool.request.callId,
-                          getAutoModePermissionDeniedReason(decision),
+                          reason,
                           signal,
                           pendingTool.request.callId,
                         ),
                   ),
                 ),
-              );
-            } catch (hookError) {
-              debugLogger.warn(
-                `PermissionDenied hook failed for pending tool ${pendingTool.request.callId}: ${hookError instanceof Error ? hookError.message : String(hookError)}`,
-              );
-            }
-          }
+              ),
+          );
           if (!isActive()) return;
           if (!this.toolCalls.includes(pendingTool)) continue;
           if (
@@ -9482,6 +9595,7 @@ export class CoreToolScheduler {
               );
               const toolSpan = this.toolSpans.get(pendingTool.request.callId);
               if (toolSpan) {
+                setToolSpanApproval(toolSpan, 'denied', 'auto');
                 setToolSpanFailure(
                   toolSpan,
                   TOOL_FAILURE_KIND_PERMISSION_DENIED,
@@ -9502,6 +9616,7 @@ export class CoreToolScheduler {
                 );
               } else if (
                 outcome.reason === 'external_write' ||
+                outcome.reason === 'external_read' ||
                 outcome.reason === 'external_directory'
               ) {
                 debugLogger.warn(
@@ -9514,6 +9629,7 @@ export class CoreToolScheduler {
                 (isDenialFallbackReason(outcome.reason) ||
                   outcome.reason === 'classifier_unavailable' ||
                   outcome.reason === 'external_write' ||
+                  outcome.reason === 'external_read' ||
                   outcome.reason === 'external_directory' ||
                   (outcome.requiresHumanDecision === true &&
                     outcome.reason === 'safety_check'))

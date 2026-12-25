@@ -84,6 +84,7 @@ describe('ChatRecordingService - artifact summary sidecar', () => {
       getDebugMode: () => false,
       getResumedSessionData: () => undefined,
       storage: {
+        getRuntimeBaseDir: () => path.join(root, '.mariadb-shell-agent'),
         getProjectDir: () => projectDir,
         getProjectTempDir: () => path.join(root, '.mariadb-shell-agent', 'tmp'),
       },

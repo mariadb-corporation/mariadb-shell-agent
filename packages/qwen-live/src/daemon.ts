@@ -69,6 +69,7 @@ function buildAdaptor(
   if (backend.kind === 'qwen-code') {
     return new QwenCodeAdaptor({
       baseUrl: backend.baseUrl,
+      logger: fields.logger,
       ...(backend.token ? { token: backend.token } : {}),
       ...(fields.defaultCwd ? { defaultCwd: fields.defaultCwd } : {}),
       clientId: fields.clientId,

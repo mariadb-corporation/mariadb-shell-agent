@@ -42,10 +42,11 @@ describe('NotebookEditTool', () => {
   let config: Config;
   let tool: NotebookEditTool;
   let mockFileHistoryService: { trackEdit: ReturnType<typeof vi.fn> };
+  let commitAttributionService: CommitAttributionService;
   const abortSignal = new AbortController().signal;
 
   beforeEach(() => {
-    CommitAttributionService.resetInstance();
+    commitAttributionService = new CommitAttributionService();
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'notebook-edit-test-'));
     fileReadCache = new FileReadCache();
     mockFileHistoryService = { trackEdit: vi.fn() };
@@ -60,6 +61,7 @@ describe('NotebookEditTool', () => {
       getDefaultFileEncoding: () => 'utf-8',
       getFileReadCache: () => fileReadCache,
       getFileHistoryService: () => mockFileHistoryService,
+      getCommitAttributionService: () => commitAttributionService,
       getFileReadCacheDisabled: () => false,
       getLlmClient: vi.fn(),
       getBaseLlmClient: vi.fn(),
@@ -87,7 +89,6 @@ describe('NotebookEditTool', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    CommitAttributionService.resetInstance();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -904,7 +905,7 @@ describe('NotebookEditTool', () => {
     expect(readNotebook(filePath).cells[0].source).toEqual(['x = 99']);
     expect(result.llmContent).toContain('modified by the user');
     expect(
-      CommitAttributionService.getInstance().getFileAttribution(filePath),
+      commitAttributionService.getFileAttribution(filePath),
     ).toBeUndefined();
   });
 
@@ -936,8 +937,7 @@ describe('NotebookEditTool', () => {
     const result = await editA(filePath);
 
     expect(result.error).toBeUndefined();
-    const attribution =
-      CommitAttributionService.getInstance().getFileAttribution(filePath);
+    const attribution = commitAttributionService.getFileAttribution(filePath);
     expect(attribution).toBeDefined();
     expect(attribution!.aiContribution).toBeGreaterThan(0);
     expect(mockFileHistoryService.trackEdit).toHaveBeenCalledWith(filePath);

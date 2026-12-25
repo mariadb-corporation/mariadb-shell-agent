@@ -14,6 +14,7 @@ import externalContextConfig from '../../integrations/external-context/vitest.co
 import externalContextMem0Config from '../../integrations/external-context-mem0/vitest.config.js';
 import generatedUiConfig from '../../integrations/generated-ui/vitest.config.js';
 import acpBridgeConfig from '../../packages/acp-bridge/vitest.config.js';
+import acpProtocolConfig from '../../packages/acp-protocol/vitest.config.js';
 import audioCaptureConfig from '../../packages/audio-capture/vitest.config.js';
 import browserUseConfig from '../../packages/browser-use/vitest.config.js';
 import aoneConfig from '../../packages/channels/aone/vitest.config.js';
@@ -41,6 +42,7 @@ import serveConfig from '../../packages/serve/vitest.config.js';
 import settingsConfig from '../../packages/settings/vitest.config.js';
 import vscodeCompanionConfig from '../../packages/vscode-ide-companion/vitest.config.js';
 import webShellConfig from '../../packages/web-shell/vitest.config.js';
+import workerGatewayConfig from '../../packages/worker-gateway/vitest.config.js';
 import { getTestCiWorkspacePackageJsonPaths } from '../workspaces.js';
 import scriptsTestsConfig from './vitest.config.js';
 
@@ -109,6 +111,7 @@ const configs: Record<string, ExemptionConfig> = {
   'integrations/external-context-mem0': externalContextMem0Config,
   'integrations/generated-ui': generatedUiConfig,
   'packages/acp-bridge': acpBridgeConfig,
+  'packages/acp-protocol': acpProtocolConfig,
   'packages/audio-capture': audioCaptureConfig,
   'packages/browser-use': browserUseConfig,
   'packages/channels/aone': aoneConfig,
@@ -136,6 +139,7 @@ const configs: Record<string, ExemptionConfig> = {
   'packages/settings': settingsConfig,
   'packages/vscode-ide-companion': vscodeCompanionConfig,
   'packages/web-shell': webShellConfig,
+  'packages/worker-gateway': workerGatewayConfig,
   'scripts/tests': scriptsTestsConfig,
 };
 
@@ -253,9 +257,8 @@ describe('JUnit report upload paths', () => {
     ).toEqual([]);
     const laneReports = laneWorkspaces.map((name) => `${name}/junit.xml`);
     const declaredReports = declared.map((dir) => `${dir}/junit.xml`);
-    // Cover the whole declared workspace set, not only the lane ones: the
-    // artifact step reaches all of them through `packages/**`, so the badge
-    // must agree with the raw evidence a workspace reports into.
+    // The badge and raw XML upload share these patterns. Keep every
+    // declared workspace in reach even before it enables test:ci.
     expect(
       declaredReports.filter(
         (path) => !segments.some((segment) => matchesGlob(path, segment)),
@@ -310,6 +313,8 @@ const configModules: Record<
     import('../../integrations/generated-ui/vitest.config.js'),
   'packages/acp-bridge': () =>
     import('../../packages/acp-bridge/vitest.config.js'),
+  'packages/acp-protocol': () =>
+    import('../../packages/acp-protocol/vitest.config.js'),
   'packages/audio-capture': () =>
     import('../../packages/audio-capture/vitest.config.js'),
   'packages/browser-use': () =>
@@ -364,6 +369,8 @@ const configModules: Record<
     import('../../packages/vscode-ide-companion/vitest.config.js'),
   'packages/web-shell': () =>
     import('../../packages/web-shell/vitest.config.js'),
+  'packages/worker-gateway': () =>
+    import('../../packages/worker-gateway/vitest.config.js'),
   'scripts/tests': () => import('./vitest.config.js'),
 };
 
@@ -373,10 +380,16 @@ describe('shared-pool test timeout', () => {
   // (scripts/tests at 90s, sdk-typescript at E2E_TIMEOUT_MINUTES x 60s) pass
   // without pinning their own numbers here.
   const POOL_FLOOR_MS = 60_000;
-  // Two names that share only the documented prefix: a gate narrowed past
-  // `ecs-qwen-` (e.g. to the first stub itself) passes one name and fails the
-  // other. Real pool runners look like `ecs-qwen-runner-64c-23`.
-  const POOL_RUNNER_NAMES = ['ecs-qwen-parity', 'ecs-qwen-hk1-01'] as const;
+  // Names that share only the documented `ecs-qwen-` prefix: a gate narrowed
+  // past `ecs-qwen-` (e.g. to a Linux-only prefix or the first stub itself)
+  // fails here. Real pool runners include Linux (`ecs-qwen-runner-64c-23`) and
+  // Windows (`ecs-qwen-runner-win-hk-6`, labeled `ecs-win`), both of which
+  // intentionally inherit the shared-ECS ceilings.
+  const POOL_RUNNER_NAMES = [
+    'ecs-qwen-parity',
+    'ecs-qwen-hk1-01',
+    'ecs-qwen-runner-win-hk-6',
+  ] as const;
 
   for (const [name, load] of Object.entries(configModules)) {
     it(`raises the ceiling on the shared pool in ${name}`, async () => {
@@ -415,6 +428,7 @@ describe('shared-pool test timeout', () => {
     'integrations/test-failure-explorer',
     'integrations/generated-ui',
     'packages/acp-bridge',
+    'packages/acp-protocol',
     'packages/audio-capture',
     'packages/browser-use',
     'packages/channels/aone',
@@ -434,9 +448,9 @@ describe('shared-pool test timeout', () => {
     'packages/channels/weixin',
     'packages/chrome-extension',
     'packages/qwen',
-    'packages/serve',
     'packages/settings',
     'packages/web-shell',
+    'packages/worker-gateway',
   ] as const;
 
   // cli and core gate the same way but pin 15s off the pool instead of the
@@ -448,6 +462,7 @@ describe('shared-pool test timeout', () => {
   const OFF_POOL_PINNED: Readonly<Record<string, number>> = {
     'packages/cli': 15_000,
     'packages/core': 15_000,
+    'packages/serve': 15_000,
   };
 
   async function expectOffPoolCeilings() {
@@ -811,8 +826,8 @@ describe('autofix-gate per-file ceiling floor', () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
   const guarded = [
     'packages/cli/src/ui/auth/SubscriptionDialog.test.tsx',
-    'packages/cli/src/serve/server/session-pr-refresh.test.ts',
-    'packages/cli/src/serve/managed-runtime-terminal.test.ts',
+    'packages/serve/src/server/session-pr-refresh.test.ts',
+    'packages/serve/src/managed-runtime-terminal.test.ts',
     'packages/core/src/hooks/file-changed-watcher.test.ts',
   ];
   it('keeps the tuned suites from overriding the granted testTimeout', () => {

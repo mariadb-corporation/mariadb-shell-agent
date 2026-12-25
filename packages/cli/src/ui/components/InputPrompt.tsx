@@ -871,7 +871,14 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         // terminal-delivered text: key.pasteImage is only ever broadcast
         // with an empty key.sequence — a text-bearing paste arrives through
         // key.paste instead.
-        const text = await readClipboardText();
+        const text = await readClipboardText((message) => {
+          if (submitEpochRef.current === submitEpoch) {
+            uiState.historyManager?.addItem(
+              { type: 'error', text: message },
+              Date.now(),
+            );
+          }
+        });
         if (text && submitEpochRef.current === submitEpoch) {
           await insertClipboardText(text);
         }
@@ -883,7 +890,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         }
       }
     },
-    [reportClipboardUnavailable, insertClipboardText],
+    [reportClipboardUnavailable, insertClipboardText, uiState.historyManager],
   );
 
   // Handle deletion of an attachment from the list

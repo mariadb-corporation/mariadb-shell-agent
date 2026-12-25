@@ -256,6 +256,7 @@ export interface OpenDialogActionReturn {
     | 'voice-model'
     | 'vision-model'
     | 'compaction-model'
+    | 'video-model'
     | 'image-model'
     | 'subagent_create'
     | 'subagent_list'
@@ -272,6 +273,7 @@ export interface OpenDialogActionReturn {
     | 'hooks'
     | 'mcp'
     | 'rewind'
+    | 'artifacts'
     | 'diff'
     | 'stats';
 }

@@ -28,6 +28,7 @@ const FORBIDDEN_BUNDLE_TOKENS = [
   'zod',
   'qwen-code-core',
   'acp-bridge',
+  'acp-protocol',
 ];
 
 // Not a bare `@qwen-code/` prefix: the module's own doc comment names
@@ -35,6 +36,7 @@ const FORBIDDEN_BUNDLE_TOKENS = [
 const FORBIDDEN_DECLARATION_TOKENS = [
   '@qwen-code/qwen-code-core',
   '@qwen-code/acp-bridge',
+  '@qwen-code/acp-protocol',
 ];
 
 export function assertPeerBundle(filePath, maxBytes = MAX_PEER_BUNDLE_BYTES) {

@@ -149,23 +149,30 @@ vi.mock('@opentui/react/jsx-dev-runtime', () => mocks.buildJsxRuntime());
 vi.mock('./theme.js', () => ({
   C: new Proxy({}, { get: () => '#ffffff' }),
 }));
-vi.mock('../../config/loadedSettingsAdapter.js', () => ({
+vi.mock('@qwen-code/serve/support/config/loadedSettingsAdapter.js', () => ({
   createLoadedSettingsAdapter: () => ({}),
   getRawModelProviders: () => ({}),
 }));
-vi.mock('@qwen-code/qwen-code-core', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@qwen-code/qwen-code-core')>();
-  return {
-    ...actual,
-    applyProviderInstallPlan: core.applyProviderInstallPlan,
-    discoverProviderModels: core.discoverProviderModels,
+vi.mock('@qwen-code/qwen-code-core/providers/install.js', () => ({
+  applyProviderInstallPlan: core.applyProviderInstallPlan,
+}));
+vi.mock('@qwen-code/qwen-code-core/providers/model-discovery.js', () => ({
+  discoverProviderModels: core.discoverProviderModels,
+}));
+vi.mock(
+  '@qwen-code/qwen-code-core/telemetry/loggers.js',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@qwen-code/qwen-code-core/telemetry/loggers.js')
+    >()),
     logAuth: core.logAuth,
-  };
-});
+  }),
+);
 
-import { AuthType } from '@qwen-code/qwen-code-core';
-import * as coreRuntime from '@qwen-code/qwen-code-core';
+import { AuthType } from '@qwen-code/qwen-code-core/utils/auth-type.js';
+import { codingPlanProvider } from '@qwen-code/qwen-code-core/providers/presets/alibaba-coding-plan.js';
+import { minimaxProvider } from '@qwen-code/qwen-code-core/providers/presets/minimax.js';
+import * as providerConfig from '@qwen-code/qwen-code-core/providers/provider-config.js';
 import { ICON, SPINNER_FRAMES, SPINNER_INTERVAL_MS } from '../constants.js';
 import { OpenTuiAuthDialog } from './dialogs-auth.js';
 import { setLanguageAsync } from '../../i18n/index.js';
@@ -441,7 +448,7 @@ describe.skip('OpenTuiAuthDialog (#57 onboarding flow)', () => {
       { id: 'alpha' },
       { id: 'beta' },
     ]);
-    const build = vi.spyOn(coreRuntime, 'buildInstallPlan');
+    const build = vi.spyOn(providerConfig, 'buildInstallPlan');
     await runCustomProviderToModels();
     expect(
       screen.getByText('Models · from the provider · 0 checked'),
@@ -484,7 +491,7 @@ describe.skip('OpenTuiAuthDialog (#57 onboarding flow)', () => {
     core.discoverProviderModels
       .mockResolvedValueOnce([{ id: 'discard-me' }])
       .mockResolvedValueOnce(null);
-    const build = vi.spyOn(coreRuntime, 'buildInstallPlan');
+    const build = vi.spyOn(providerConfig, 'buildInstallPlan');
     await runCustomProviderToModels();
     await typeText('unsaved-id');
     await press('tab');
@@ -537,12 +544,12 @@ describe.skip('OpenTuiAuthDialog (#57 onboarding flow)', () => {
   it.each([true, false])(
     'preserves built-in preset defaults (discovered: %s)',
     async (discovered) => {
-      const preset = coreRuntime.codingPlanProvider;
+      const preset = codingPlanProvider;
       const known = preset.models![0]!;
       core.discoverProviderModels.mockResolvedValue(
         discovered ? [known, { id: 'new-remote' }] : null,
       );
-      const build = vi.spyOn(coreRuntime, 'buildInstallPlan');
+      const build = vi.spyOn(providerConfig, 'buildInstallPlan');
       renderDialog();
       await press('down');
       await press('down');
@@ -744,16 +751,13 @@ describe.skip('OpenTuiAuthDialog (#57 onboarding flow)', () => {
   });
 
   it('keeps authentication open when only service models were saved', async () => {
-    const servicePlan = coreRuntime.buildInstallPlan(
-      coreRuntime.minimaxProvider,
-      {
-        baseUrl: coreRuntime.resolveBaseUrl(coreRuntime.minimaxProvider),
-        apiKey: 'test-image',
-        modelIds: ['image-01'],
-      },
-    );
+    const servicePlan = providerConfig.buildInstallPlan(minimaxProvider, {
+      baseUrl: providerConfig.resolveBaseUrl(minimaxProvider),
+      apiKey: 'test-image',
+      modelIds: ['image-01'],
+    });
     const build = vi
-      .spyOn(coreRuntime, 'buildInstallPlan')
+      .spyOn(providerConfig, 'buildInstallPlan')
       .mockReturnValue(servicePlan);
     try {
       const { onClose, notify } = await runCustomProviderFlow();
@@ -957,16 +961,13 @@ describe.skip('OpenTuiAuthDialog (#57 onboarding flow)', () => {
     // The other path that keeps the dialog open on the step that submitted: the
     // install succeeded but saved only service models, so the wizard stays where
     // it was and the field has to take keys again just the same.
-    const servicePlan = coreRuntime.buildInstallPlan(
-      coreRuntime.minimaxProvider,
-      {
-        baseUrl: coreRuntime.resolveBaseUrl(coreRuntime.minimaxProvider),
-        apiKey: 'test-image',
-        modelIds: ['image-01'],
-      },
-    );
+    const servicePlan = providerConfig.buildInstallPlan(minimaxProvider, {
+      baseUrl: providerConfig.resolveBaseUrl(minimaxProvider),
+      apiKey: 'test-image',
+      modelIds: ['image-01'],
+    });
     const build = vi
-      .spyOn(coreRuntime, 'buildInstallPlan')
+      .spyOn(providerConfig, 'buildInstallPlan')
       .mockReturnValue(servicePlan);
     try {
       await runPresetFlowToTerminalModels();
@@ -1112,7 +1113,7 @@ describe.skip('bracketed-paste into dialog inputs (#57)', () => {
 
   it('ignores the keystrokes that trail the Enter of the same read', async () => {
     await runToApiKeyStep();
-    const build = vi.spyOn(coreRuntime, 'buildInstallPlan');
+    const build = vi.spyOn(providerConfig, 'buildInstallPlan');
     try {
       const handler = lastKeyboardHandler();
       await act(async () => {
@@ -1145,7 +1146,7 @@ describe.skip('bracketed-paste into dialog inputs (#57)', () => {
     await runToApiKeyStep();
     await typeText('sk-test');
     await press('return'); // apiKey → models (custom input focused)
-    const build = vi.spyOn(coreRuntime, 'buildInstallPlan');
+    const build = vi.spyOn(providerConfig, 'buildInstallPlan');
     try {
       const handler = lastKeyboardHandler();
       await act(async () => {
@@ -1839,7 +1840,7 @@ describe.skip('recommended-model checkboxes out of one read (#113)', () => {
     expect(screen.getByText(/^deepseek-v4-pro(\s|$)/)).not.toBeNull();
     expect(screen.queryByText(/^deepseek-flash(\s|$)/)).toBeNull();
 
-    const build = vi.spyOn(coreRuntime, 'buildInstallPlan');
+    const build = vi.spyOn(providerConfig, 'buildInstallPlan');
     try {
       await pressBatched([DOWN, SPACE, ENTER]);
       await vi.waitFor(() => expect(build).toHaveBeenCalledTimes(1));
@@ -1883,7 +1884,7 @@ describe.skip('recommended-model checkboxes out of one read (#113)', () => {
 
   it.skip('submits the tick made in the same read as Enter', async () => {
     await runToRecommendedList();
-    const build = vi.spyOn(coreRuntime, 'buildInstallPlan');
+    const build = vi.spyOn(providerConfig, 'buildInstallPlan');
     try {
       await pressBatched([SPACE, ENTER]);
       await vi.waitFor(() => expect(build).toHaveBeenCalledTimes(1));
