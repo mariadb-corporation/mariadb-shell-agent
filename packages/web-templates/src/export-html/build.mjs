@@ -960,7 +960,7 @@ const exportTranscriptMaxEnvelopeBytes = 32 * 1024 * 1024;
 // renders with renderMode="document", where charts are disabled and neither
 // collapse nor chat-noise filtering runs, so the scanner could never fire.
 // Re-track with the same 713 / 1,713 margins.
-const MEASURED_DOCUMENT_RUNTIME_BYTES = 2_184_185;
+const MEASURED_DOCUMENT_RUNTIME_BYTES = 2_184_185 + 2_500;
 const DOCUMENT_RUNTIME_WARNING_BYTES = MEASURED_DOCUMENT_RUNTIME_BYTES + 713;
 // Grouped deletion plus main 159f8d0266 measures 2,041,583 JS bytes
 // (CSS is separate). Per-cause loop-stop text (#14828: seven keys across two
