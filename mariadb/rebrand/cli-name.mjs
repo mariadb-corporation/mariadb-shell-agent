@@ -27,7 +27,8 @@ import {
 export const BINS = ['mariadb-shell-agent', 'msa'];
 
 // Top-level subcommands and flags, so "qwen serve" or "qwen --resume" in help text, messages and
-// docs is renamed while "qwen" as a model family or provider id is not.
+// docs is renamed while "qwen" as a model family or provider id, or as a flag's value
+// ("--managed-db-username qwen --managed-db-password ..."), is not.
 const SUBCOMMANDS = [
   'agents',
   'auth',
@@ -51,7 +52,7 @@ const SUBCOMMANDS = [
 const COMMAND_PAIRS = [
   [
     new RegExp(
-      `(?:(?<=${STRING_ESCAPE})|(?<![\\w.@-])(?<![\\w.~-]/))qwen(?= (?:${SUBCOMMANDS.join('|')})\\b| -{1,2}[a-zA-Z])`,
+      `(?:(?<=${STRING_ESCAPE})|(?<![\\w.@-])(?<![\\w.~-]/)(?<!--[\\w-]+ ))qwen(?= (?:${SUBCOMMANDS.join('|')})\\b| -{1,2}[a-zA-Z])`,
       'g',
     ),
     BINS[0],
@@ -165,6 +166,14 @@ export function apply() {
       t.includes(
         'missing settled tool outcomemariadb-shell-agent serve: forged',
       ),
+  );
+  // The hooks doctor tests run the suggested command against a stub of the CLI on PATH.
+  patch(
+    'cli stub in test',
+    'packages/cli/src/commands/hooks/doctor.test.ts',
+    /path\.join\(bin, 'qwen'\)/g,
+    `path.join(bin, '${BINS[0]}')`,
+    (t) => !t.includes("path.join(bin, 'qwen')"),
   );
 
   replaceInTracked(

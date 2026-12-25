@@ -205,6 +205,14 @@ export function apply() {
     "import type { WebShellTheme } from '../themeContext';",
     (t) => !t.includes('WebShellThemeId'),
   );
+  // Our built-in mark is an image too: only the host's logo image must be gone.
+  patch(
+    'web-shell sidebar logo test',
+    'packages/web-shell/client/sidebar-core/SidebarHeader.test.tsx',
+    "expect(host!.querySelector('img')).toBeNull();",
+    `expect(host!.querySelector('img:not([data-testid="qwen-brand-mark"])')).toBeNull();`,
+    (t) => t.includes('img:not([data-testid="qwen-brand-mark"])'),
+  );
   patch(
     'web-shell sidebar logo test',
     'packages/web-shell/client/components/sidebar/WebShellSidebar.brand.test.tsx',

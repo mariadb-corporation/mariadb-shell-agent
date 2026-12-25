@@ -34,10 +34,10 @@ const PAIRS = [
     (_, name, rest) =>
       `${name === 'QWEN' ? CONTEXT_FILE : CONTEXT_FILE.toLowerCase()}${rest}`,
   ],
-  // Alternation members in regexes: `(AGENTS|CLAUDE|QWEN|GEMINI)\.md`, `(qwen|agents)\.md`,
-  // `\.(claude|qwen)\/`, `\.(?:qwen|agents)\/`.
+  // Alternation members in regexes: `(AGENTS|CLAUDE|QWEN|GEMINI)\.md`, `(?:AGENTS|QWEN)\.md`,
+  // `(qwen|agents)\.md`, `\.(claude|qwen)\/`, `\.(?:qwen|agents)\/`.
   [
-    /(?<=\((?:[\w-]+\|)*)(qwen|QWEN)(?=(?:\|[\w-]+)*\)\\\.(?:md|MD))/g,
+    /(?<=\((?:\?:)?(?:[\w-]+\|)*)(qwen|QWEN)(?=(?:\|[\w-]+)*\)\\\.(?:md|MD))/g,
     (name) => (name === 'QWEN' ? CONTEXT_FILE : CONTEXT_FILE.toLowerCase()),
   ],
   [

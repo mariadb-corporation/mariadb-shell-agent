@@ -102,10 +102,14 @@ const OFFERED_PROVIDER_IDS = [
 // rewrites to raw.githubusercontent.com); elsewhere tests assert the product's own URLs and
 // follow the source. (sandboxed-exec.test.ts asserts the sandbox image constant, so it follows
 // the source.)
+// The PR tests use QwenLM PR URLs the same way, for code that treats github.com (and www.) apart
+// from Enterprise hosts.
 const SAMPLE_DATA = [
   /^packages\/(?:cli\/src|serve\/src\/support)\/commands\/review\/(?!lib\/sandboxed-exec\.test\.).*\.test\.[cm]?[jt]sx?$/,
-  /^packages\/cli\/src\/serve\/hosted-workspace-tool-turn\.test\.ts$/,
-  /^packages\/cli\/src\/serve\/server\/(?:pr-watch-observation|session-pr-refresh)\.approvers\.test\.ts$/,
+  /^packages\/serve\/src\/hosted-workspace-tool-turn\.test\.ts$/,
+  /^packages\/core\/src\/utils\/github-prs?[.-][\w.-]*\.test\.ts$/,
+  /^packages\/serve\/src\/(?:routes\/(?:autofix-pr-session-start|workspace-github-pr-[\w.-]+)|server\/(?:autofix-post-fix-audit|(?:pr-watch-observation|session-pr-refresh)\.(?:approvers|verification)))\.test\.ts$/,
+  /^packages\/web-shell\/client\/(?:AppPrConsoleWorkspaceScope|components\/(?:dialogs\/GitDialog\.pr-cwd|MessageList\.watch-fix-check-collapse\.dom|pr-panel\/pr-link|status-actions\/pr-bar-direct-actions|watch-fix-(?:check-collapse|round-progress)))\.test\.tsx?$/,
 ];
 export function apply() {
   const readme = /^packages\/vscode-ide-companion\/README\.md$/;

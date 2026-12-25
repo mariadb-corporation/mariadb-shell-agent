@@ -89,13 +89,8 @@
   },
   {
     "check": "qwenlm-url",
-    "file": "^packages/serve/src/server/(?:pr-watch-observation|session-pr-refresh)\\.approvers\\.test\\.ts$",
-    "reason": "Sample data in the PR-watch approver tests: a GitHub PR URL checked against the github.com host, for any repository."
-  },
-  {
-    "check": "qwenlm-url",
-    "file": "^packages/(?:core/src/utils/github-pr-(?:actions|decision|merge)|web-shell/client/components/status-actions/pr-bar-direct-actions)\\.test\\.ts$",
-    "reason": "Sample data in the PR action tests: a www.github.com PR URL that folds to github.com, for any repository."
+    "file": "^packages/(?:core/src/utils/github-prs?[.-][\\w.-]*|serve/src/(?:routes/(?:autofix-pr-session-start|workspace-github-pr-[\\w.-]+)|server/(?:autofix-post-fix-audit|(?:pr-watch-observation|session-pr-refresh)\\.(?:approvers|verification)))|web-shell/client/(?:AppPrConsoleWorkspaceScope|components/(?:dialogs/GitDialog\\.pr-cwd|MessageList\\.watch-fix-check-collapse\\.dom|pr-panel/pr-link|status-actions/pr-bar-direct-actions|watch-fix-(?:check-collapse|round-progress))))\\.test\\.tsx?$",
+    "reason": "Sample data in the PR tests: QwenLM PR URLs for code that treats github.com (and www.github.com) apart from Enterprise hosts, for any repository (SAMPLE_DATA in alibaba.mjs)."
   },
   {
     "check": "alibaba-host",
