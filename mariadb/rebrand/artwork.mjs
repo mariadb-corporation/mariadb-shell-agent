@@ -197,6 +197,14 @@ export function apply() {
       `function IconQwenLogo(_props: { theme: WebShellTheme }) {\n  return (\n    <img\n      data-testid="qwen-brand-mark"\n      src="${sidebarMark}"\n      alt=""\n      aria-hidden="true"\n    />\n  );\n}`,
     (t) => t.includes(sidebarMark),
   );
+  // The theme id was only used to pick the mark.
+  patch(
+    'web-shell sidebar logo',
+    'packages/web-shell/client/sidebar-core/SidebarHeader.tsx',
+    "import { WebShellThemeId, type WebShellTheme } from '../themeContext';",
+    "import type { WebShellTheme } from '../themeContext';",
+    (t) => !t.includes('WebShellThemeId'),
+  );
   patch(
     'web-shell sidebar logo test',
     'packages/web-shell/client/components/sidebar/WebShellSidebar.brand.test.tsx',
