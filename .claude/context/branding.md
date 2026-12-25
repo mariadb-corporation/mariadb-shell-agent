@@ -45,8 +45,14 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   Size and length budgets that grow with the names and our patches are raised in
   `name-length.mjs`, among them the exported transcript's renderer: `MEASURED_DOCUMENT_RUNTIME_BYTES`
   in `packages/web-templates/src/export-html/build.mjs` gets `+ 2_500` (it bundles Web Shell code,
-  about 2 KB larger in the fork; the 8f9fbec530 build was 261 bytes over upstream's hard limit,
-  which fails the build). Upstream's warning and hard limit stay relative to it.
+  about 2 KB larger in the fork and puts the build over upstream's hard limit, which fails it).
+  Upstream's warning and hard limit stay relative to it.
+  Rename spellings the rules must keep catching: `QWEN` inside a regex alternation such as
+  `(?:AGENTS|QWEN)\.md` (`paths.mjs`; missed, it let nested `MARIADB-SHELL-AGENT.md` review rules in
+  `load-rules.ts` leak across paths), the escaped User-Agent `QwenCode\/` (`outbound.mjs`), and
+  `qwen` after `-username ` is a database user, not the command (`cli-name.mjs`; a wider "after any
+  option" lookbehind also reverts the zvec skill's `--target`). `check-leaks.mjs` looks for the
+  first two.
 - **Outbound identity (`outbound.mjs`)**: User-Agent `MariaDBShellAgent/<version>` (model providers,
   preconnect), `mariadb-shell-agent` for downloads, MCP client name `mariadb-shell-agent-mcp-client-<server>`, ACP agent
   name `mariadb-shell-agent`, system settings paths (`/etc/mariadb-shell-agent`, `ProgramData\mariadb-shell-agent`,

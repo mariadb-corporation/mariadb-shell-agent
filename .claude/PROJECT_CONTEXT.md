@@ -49,6 +49,8 @@ Read the file for the area you work on.
     route 404s under load, `acp-output` EOF, `file-verdicts` temp dir, `memoryDiscovery` ANSI stripping,
     real-interpreter `standalone-update` tests under load. On pristine upstream (not after the
     rebrand) `provider-config.test` "matches a multi-baseUrl preset" fails.
+  - The bundled zvec skill's `zg install --target mariadb-shell-agent` does not work: `zg` has no
+    such target, and `--target qwen` would write Qwen Code's own configuration.
 
 ## Files that matter
 
@@ -79,7 +81,7 @@ Read the file for the area you work on.
    choices) (QwenLM requires an approved issue
    first, small Conventional-Commits PRs, an E2E report comment; clean MariaDB wording and copyright
    headers out first); accepted ones retire the patches.
-4. Sync with upstream `main` regularly: `mariadb/sync-upstream.sh --verify` (about an hour), fix what the
+4. Sync with upstream `main` regularly: `mariadb/sync-upstream.sh --verify` (about 1.5 hours), fix what the
    gate attributes to the fork, rebuild both `.vsix`, then the user pushes.
 5. Extension links (`0018`): untested end to end. Check a `vscode://mariadb.mariadb-shell/msm/openDiagram…`
    link in VS Code and in `mariadb-shell-workbench` with a MariaDB extension build that has the URI
