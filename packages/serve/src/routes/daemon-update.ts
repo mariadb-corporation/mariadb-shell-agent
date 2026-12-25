@@ -140,7 +140,7 @@ function createUpdateController(deps: UpdateRouteDeps) {
         loadSettings(startupDirectory, {
           skipLoadEnvironment: true,
           skipWorkspaceSettings: true,
-        }).merged.general?.enableAutoUpdate !== false;
+        }).merged.general?.enableAutoUpdate === true;
       autoUpdateEnabled = allowed;
       autoUpdateCheckedAt = Date.now();
       return allowed;
