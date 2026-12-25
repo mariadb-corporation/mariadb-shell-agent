@@ -73,6 +73,16 @@ export function apply() {
     (t) => t.includes("['bundled', bundledDir, 3_650],"),
   );
 
+  // The exported transcript's renderer bundles Web Shell code, which the product name and our
+  // patches make about 2 KB larger: the measured size its budgets are based on grows by 2.5 KB.
+  patch(
+    'name length',
+    'packages/web-templates/src/export-html/build.mjs',
+    /const MEASURED_DOCUMENT_RUNTIME_BYTES = (\d[\d_]*);/,
+    (_, n) => `const MEASURED_DOCUMENT_RUNTIME_BYTES = ${n} + 2_500;`,
+    (t) => /const MEASURED_DOCUMENT_RUNTIME_BYTES = [\d_]+ \+ 2_500;/.test(t),
+  );
+
   // The resident memory policy names the config directory and the product: its per-turn budget
   // grows by 50 characters too.
   patch(
