@@ -17,7 +17,11 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   them and edit by hand). To change an existing patch whose files later patches don't touch, apply the
   patches before it with `--3way` (staged), the patch itself with plain `git apply`, edit, and
   `git diff` the patch's own file list (`git add -N .` for its new files) under its explanation text.
-  A hand-edited `.patch` needs its `@@` line counts adjusted. In zsh pass file lists as
+  A hand-edited `.patch` needs its `@@` line counts adjusted. After a sync every patch must apply
+  with plain `git apply` on pristine upstream (in order, in a fresh worktree): CI's checkout lacks
+  the old file versions `--3way` falls back on, so a patch that merges only that way passes locally
+  and fails CI's `--check` (0005 and 0017 in the 8f9fbec530 sync; regenerate them from the merged
+  result). In zsh pass file lists as
   arrays (`F=(a b); git diff -- "${F[@]}"`), a plain variable is not split into words.
   - `0001` context-file markers in the system prompt use `~/…` for home files (were cwd-relative).
   - `0002` one system prompt opening ("a CLI agent") for headless/interactive/ACP; the mode is named in
