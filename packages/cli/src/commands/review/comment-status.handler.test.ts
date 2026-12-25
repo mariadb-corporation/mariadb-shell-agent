@@ -35,7 +35,7 @@ vi.mock('./lib/gh.js', () => ({
   currentUser: vi.fn(() => 'octocat'),
 }));
 
-vi.mock('./lib/git.js', () => ({
+vi.mock('@qwen-code/serve/support/commands/review/lib/git.js', () => ({
   gitOpt: mocks.gitOpt,
 }));
 
@@ -53,11 +53,16 @@ vi.mock('./lib/worktree.js', async (importOriginal) => ({
 // moment the handler's import graph reached `REVIEW_TMP_DIR` through the
 // worktree gate. `importOriginal` keeps the module's real surface behind the
 // one value the fixtures choose.
-vi.mock('./lib/paths.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./lib/paths.js')>()),
-  worktreePath: (n: string | number) =>
-    `/repo/.mariadb-shell-agent/tmp/review-pr-${n}`,
-}));
+vi.mock(
+  '@qwen-code/serve/support/commands/review/lib/paths.js',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@qwen-code/serve/support/commands/review/lib/paths.js')
+    >()),
+    worktreePath: (n: string | number) =>
+      `/repo/.mariadb-shell-agent/tmp/review-pr-${n}`,
+  }),
+);
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -73,7 +78,7 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-vi.mock('../../utils/stdioHelpers.js', () => ({
+vi.mock('@qwen-code/serve/support/utils/stdioHelpers.js', () => ({
   writeStdoutLine: mocks.writeStdoutLine,
 }));
 

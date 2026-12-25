@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2025 Google LLC
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -44,7 +45,8 @@ import { FileOperation } from '../telemetry/metrics.js';
 import { getProgrammingLanguage } from '../telemetry/telemetry-utils.js';
 import { logFileOperation } from '../telemetry/loggers.js';
 import { FileOperationEvent } from '../telemetry/types.js';
-import { isAnyAutoMemPath } from '../memory/paths.js';
+import { AUTO_MEMORY_DIRNAME, isAnyAutoMemPath } from '../memory/paths.js';
+import { QWEN_DIR } from '../utils/paths.js';
 import { memoryFreshnessNote } from '../memory/memoryAge.js';
 import { createDebugLogger } from '../utils/debugLogger.js';
 import { getFileReadDefaultPermission } from './file-read-permission.js';
@@ -401,6 +403,31 @@ class ReadFileToolInvocation extends BaseToolInvocation<
       llmContent = result.returnDisplay;
     } else {
       llmContent = result.llmContent || '';
+    }
+
+    // `isAnyAutoMemPath` covers only the configured and user roots, so a
+    // trusted repo-local `.mariadb-shell-agent/memory` topic needs its own containment check
+    // here. Keep it path-only: the recorder still decides trust and
+    // archive/index exclusions, and resolving every candidate root per read
+    // would pull git identity work into ordinary markdown reads.
+    const repoLocalRel = path.relative(
+      path.join(projectRoot, QWEN_DIR, AUTO_MEMORY_DIRNAME),
+      absPath,
+    );
+    const isRepoLocalMem =
+      repoLocalRel !== '' &&
+      !repoLocalRel.startsWith('..') &&
+      !path.isAbsolute(repoLocalRel);
+    if (
+      !signal.aborted &&
+      result.llmContent &&
+      !result.emptyTextRange &&
+      (isAutoMem || isRepoLocalMem) &&
+      this.config.getMemoryRecallMode?.() === 'legacy'
+    ) {
+      this.config
+        .getMemoryManager()
+        .usage?.record(this.config, absPath, 'read');
     }
 
     // For memory files, prepend a per-file staleness caveat so the model knows

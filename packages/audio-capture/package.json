@@ -1,6 +1,6 @@
 {
   "name": "@qwen-code/audio-capture",
-  "version": "0.29.9",
+  "version": "0.31.1",
   "description": "Native microphone capture backend for MariaDB Shell Agent voice input",
   "repository": {
     "type": "git",

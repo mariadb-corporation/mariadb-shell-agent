@@ -8,10 +8,12 @@
 import type { ContentGeneratorConfig } from './contentGenerator.js';
 import {
   clampReasoningEffort,
+  reasoningModelName,
   type ReasoningEffort,
 } from './reasoning-effort.js';
 import type { ResolvedReasoning } from './reasoning-overrides.js';
 import { getRequestModel } from './request-model.js';
+import { isOpenRouterHostname } from './openaiContentGenerator/provider/openrouter.js';
 import { AuthType } from '../utils/auth-type.js';
 
 const FLASH_MODELS = new Set([
@@ -40,16 +42,28 @@ function isNewerFlashAlias(model: string | undefined): boolean {
   const normalized = model?.toLowerCase() ?? '';
   return (
     (FLASH_MODELS.has(normalized) && normalized !== 'deepseek-v4-flash') ||
-    normalized.startsWith('deepseek-v4.1-flash')
+    reasoningModelName(normalized).startsWith('deepseek-v4.1-flash')
   );
 }
 
 function hostnameOf(baseUrl: string | undefined): string | undefined {
   try {
-    return new URL(baseUrl ?? '').hostname.toLowerCase();
+    const hostname = new URL(baseUrl ?? '').hostname
+      .toLowerCase()
+      .replace(/\.+$/, '');
+    return hostname || undefined;
   } catch {
     return undefined;
   }
+}
+
+function isAnthropicNonNativeBaseUrl(baseUrl: string | undefined): boolean {
+  const hostname = hostnameOf(baseUrl);
+  return (
+    hostname !== undefined &&
+    hostname !== 'anthropic.com' &&
+    !hostname.endsWith('.anthropic.com')
+  );
 }
 
 export function isDeepSeekOfficialBaseUrl(
@@ -117,12 +131,50 @@ function getDeepSeekEndpoint(
 export function getBuiltinDeepSeekReasoning(
   config: Partial<ContentGeneratorConfig>,
 ): ResolvedReasoning | undefined {
-  const model = config.model?.toLowerCase() ?? '';
+  const raw = config.model?.toLowerCase() ?? '';
+  const model = reasoningModelName(raw);
+  if (config.authType === AuthType.USE_ANTHROPIC) {
+    // Never classify native api.anthropic.com (or unset/invalid baseUrl) as
+    // DeepSeek: sending DeepSeek-only tiers like `max` to real Anthropic 400s.
+    if (!isAnthropicNonNativeBaseUrl(config.baseUrl)) return undefined;
+    const isOfficial = isDeepSeekOfficialBaseUrl(config.baseUrl);
+    // OpenRouter variant slugs carry a trailing `:variant` suffix (e.g.
+    // `deepseek/deepseek-v4.1-flash:free`) that `reasoningModelName` rejects.
+    const variantlessRaw = raw.replace(/:([^/|:]+)$/, '');
+    const anthropicModel =
+      reasoningModelName(raw) || reasoningModelName(variantlessRaw);
+    if (
+      !isDeepSeekV4Model(anthropicModel) &&
+      !(
+        isOfficial &&
+        (FLASH_MODELS.has(raw) || FLASH_MODELS.has(variantlessRaw))
+      )
+    ) {
+      return undefined;
+    }
+    return {
+      profile: 'deepseek-anthropic',
+      thinking: true,
+      efforts: ['low', 'high', 'max'],
+      defaultEffort: 'high',
+      disableField: 'thinking',
+      ...(config.thinkingMandatory ? { canDisable: false } : {}),
+    };
+  }
+  // OpenRouter's canonical `deepseek/deepseek-v4-*` slugs use OpenRouter's own
+  // `reasoning: { effort / enabled }` schema rather than DeepSeek's
+  // `enable_thinking` + `reasoning_effort` fields.
+  if (
+    isOpenRouterHostname({ baseUrl: config.baseUrl }) &&
+    (config.model ?? '').includes('/')
+  ) {
+    return undefined;
+  }
   const endpoint = getDeepSeekEndpoint(config.baseUrl, model);
   if (
     config.authType !== AuthType.USE_OPENAI ||
     !endpoint ||
-    (!isDeepSeekV4Model(model) && !FLASH_MODELS.has(model))
+    (!isDeepSeekV4Model(model) && !FLASH_MODELS.has(raw))
   )
     return undefined;
   return {
@@ -143,9 +195,10 @@ export function normalizeDeepSeekReasoningEffort(
   effort: string,
   model: string | undefined,
   baseUrl: string | undefined,
+  authType: AuthType = AuthType.USE_OPENAI,
 ): string {
   const builtin = getBuiltinDeepSeekReasoning({
-    authType: AuthType.USE_OPENAI,
+    authType,
     model,
     baseUrl,
   });
@@ -155,9 +208,11 @@ export function normalizeDeepSeekReasoningEffort(
       : 'high';
   if (effort === 'medium') return 'high';
   // MaaS does not specify xhigh; keep max for legacy models and follow the
-  // current official mapping for the newer Flash aliases.
+  // current official mapping for the newer Flash aliases. DeepSeek's
+  // Anthropic-compatible path always folds medium/xhigh into high.
   if (effort === 'xhigh')
-    return (builtin && getDeepSeekEndpoint(baseUrl, model) === 'official') ||
+    return authType === AuthType.USE_ANTHROPIC ||
+      (builtin && getDeepSeekEndpoint(baseUrl, model) === 'official') ||
       isNewerFlashAlias(model)
       ? 'high'
       : 'max';
@@ -200,6 +255,7 @@ export function getDeepSeekReasoningState(
   config: Partial<ContentGeneratorConfig>,
   resolved: ResolvedReasoning | undefined,
 ): { enabled: boolean; effort?: ReasoningEffort } | undefined {
+  if (config.authType !== AuthType.USE_OPENAI) return undefined;
   const model = getRequestModel(config);
   if (
     !getBuiltinDeepSeekReasoning({ ...config, model }) ||

@@ -190,12 +190,28 @@ export function apply() {
   const sidebarMark = pngDataUri('icon-192.png');
   patch(
     'web-shell sidebar logo',
-    'packages/web-shell/client/components/sidebar/WebShellSidebar.tsx',
+    'packages/web-shell/client/sidebar-core/SidebarHeader.tsx',
     // Upstream draws a Qwen mark per theme; ours is the same in both.
     /\/\*\*\n \* The dark theme uses the compact Qwen mark[\s\S]*?\*\/\nfunction IconQwenLogo\(\{ theme \}: \{ theme: WebShellTheme \}\) \{\n[\s\S]*?\n\}(?=\n)/,
     () =>
       `function IconQwenLogo(_props: { theme: WebShellTheme }) {\n  return (\n    <img\n      data-testid="qwen-brand-mark"\n      src="${sidebarMark}"\n      alt=""\n      aria-hidden="true"\n    />\n  );\n}`,
     (t) => t.includes(sidebarMark),
+  );
+  // The theme id was only used to pick the mark.
+  patch(
+    'web-shell sidebar logo',
+    'packages/web-shell/client/sidebar-core/SidebarHeader.tsx',
+    "import { WebShellThemeId, type WebShellTheme } from '../themeContext';",
+    "import type { WebShellTheme } from '../themeContext';",
+    (t) => !t.includes('WebShellThemeId'),
+  );
+  // Our built-in mark is an image too: only the host's logo image must be gone.
+  patch(
+    'web-shell sidebar logo test',
+    'packages/web-shell/client/sidebar-core/SidebarHeader.test.tsx',
+    "expect(host!.querySelector('img')).toBeNull();",
+    `expect(host!.querySelector('img:not([data-testid="qwen-brand-mark"])')).toBeNull();`,
+    (t) => t.includes('img:not([data-testid="qwen-brand-mark"])'),
   );
   patch(
     'web-shell sidebar logo test',
@@ -315,7 +331,7 @@ export function apply() {
     patch(
       'welcome seal',
       'packages/web-shell/client/components/WelcomeHeader.tsx',
-      /(import styles from '\.\/WelcomeHeader\.module\.css';\n)([\s\S]*?<div className=\{styles\.header\}[^>\n]*>\n)/,
+      /(import styles from '\.\/WelcomeHeader\.module\.css';\n)([\s\S]*?<div\s+className=\{styles\.header\}[^>]*>\n)/,
       (_, imp, body) =>
         `${imp}import { WelcomeSeal } from './WelcomeSeal';\n${body}      <WelcomeSeal className={styles.seal} />\n`,
       (t) => t.includes('<WelcomeSeal'),

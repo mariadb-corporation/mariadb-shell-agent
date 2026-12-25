@@ -17,6 +17,7 @@
 
 import { readFileSync } from 'node:fs';
 import { isInternalCodeModeToolResult } from '@qwen-code/qwen-code-core/transcriptRecords';
+import { restoreToolResultDisplayEnvelope } from '@qwen-code/qwen-code-core/utils/tool-result-display-envelope.js';
 import {
   extractStructuredResult,
   formatToolArgs,
@@ -81,7 +82,7 @@ export function transcribeSession(
       };
     };
     try {
-      o = JSON.parse(t) as typeof o;
+      o = restoreToolResultDisplayEnvelope(JSON.parse(t) as object) as typeof o;
     } catch {
       continue;
     }

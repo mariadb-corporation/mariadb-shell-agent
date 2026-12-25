@@ -90,8 +90,6 @@ explanation on top) and commit the new patch.
 - `0001-stable-context-file-paths.patch`: `~/…` paths in the system prompt's context-file markers
 - `0002-mode-neutral-prompt-opening.patch`: one system prompt opening for headless, interactive and
   ACP mode (prompt caching across modes)
-- `0003-daemon-bridge-for-browser-ides.patch`: in browser-based IDEs (Theia, code-server) the webview
-  reaches the daemon through the extension host instead of the browser's own loopback
 - `0004-mode-reminder-in-prelude.patch`: the main session's interaction-mode reminder moves from the
   system prompt into the startup prelude, so the system prompt is identical in every mode
 - `0005-append-revealed-tools.patch`: tools revealed via `tool_search` are appended to the tools block

@@ -10,7 +10,7 @@
  *
  * The daemon marks every child it spawns with `QWEN_CODE_SERVE=1` (see
  * `acp-bridge/src/spawnChannel.ts` and
- * `cli/src/serve/channel-worker-supervisor.ts`), so a daemon-spawned
+ * `serve/src/channel-worker-supervisor.ts`), so a daemon-spawned
  * `mariadb-shell-agent --acp` child reports `channel=daemon` instead of the generic `ACP`.
  * The Tauri desktop shell launches `mariadb-shell-agent serve` with `QWEN_CODE_DESKTOP=1`
  * (`packages/desktop/src-tauri/src/runtime.rs`) and daemon children
@@ -20,7 +20,7 @@
  * The Managed Agent's session host is the Hosted Harness daemon
  * (`mariadb-shell-agent serve --profile hosted-harness`). It stamps
  * `QWEN_CODE_MANAGED_RUNTIME=1` into its own environment at boot (see
- * `cli/src/serve/run-qwen-serve.ts`), so both its in-process Hosted turns
+ * `serve/src/run-qwen-serve.ts`), so both its in-process Hosted turns
  * and any `mariadb-shell-agent --acp` child it spawns report `channel=managed` instead of
  * `daemon`. The marker is also resolved by `loadCliConfig` for the
  * synthesized per-turn argv the Hosted loop builds, which never passes

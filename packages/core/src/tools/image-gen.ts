@@ -121,7 +121,7 @@ class ImageGenInvocation extends BaseToolInvocation<
       });
 
       const workspacePath = path
-        .relative(this.config.getTargetDir(), this.outputPath)
+        .relative(this.config.storage.getProjectRoot(), this.outputPath)
         .split(path.sep)
         .join('/');
       const metadata: Record<string, string | number | boolean | null> = {
@@ -204,7 +204,7 @@ export class ImageGenTool extends BaseDeclarativeTool<
       },
       true,
       false,
-      false,
+      true, // shouldDefer
       false,
       'image generation picture poster illustration',
     );

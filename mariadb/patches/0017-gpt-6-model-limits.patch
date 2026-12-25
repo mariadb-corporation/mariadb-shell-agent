@@ -38,10 +38,10 @@ index 9a7ec10e2d..e571be1507 100644
    ])('does not assign GPT reasoning controls to %s', (model) => {
      expect(getGptReasoningCapabilities(model)).toBeUndefined();
 diff --git a/packages/core/src/core/reasoning-effort.ts b/packages/core/src/core/reasoning-effort.ts
-index 069db142bd..d8315a473e 100644
+index cd7bb2f85d..d64f7a91cf 100644
 --- a/packages/core/src/core/reasoning-effort.ts
 +++ b/packages/core/src/core/reasoning-effort.ts
-@@ -132,13 +132,24 @@ export function getGptReasoningCapabilities(model: string | undefined):
+@@ -138,13 +138,24 @@ export function getGptReasoningCapabilities(model: string | undefined):
          defaultEnabled: true,
          thinkingMandatory: false,
        };
@@ -67,10 +67,10 @@ index 069db142bd..d8315a473e 100644
        return undefined;
    }
 diff --git a/packages/core/src/core/tokenLimits.test.ts b/packages/core/src/core/tokenLimits.test.ts
-index 666e65ee04..4eb3775714 100644
+index 3bf8c2593e..7d58926456 100644
 --- a/packages/core/src/core/tokenLimits.test.ts
 +++ b/packages/core/src/core/tokenLimits.test.ts
-@@ -192,6 +192,13 @@ describe('tokenLimit', () => {
+@@ -206,6 +206,13 @@ describe('tokenLimit', () => {
        expect(tokenLimit('gpt-5.2-pro')).toBe(272000);
      });
  
@@ -84,7 +84,7 @@ index 666e65ee04..4eb3775714 100644
      it('should return 128K for legacy GPT (fallback)', () => {
        expect(tokenLimit('gpt-4o')).toBe(131072);
        expect(tokenLimit('gpt-4o-mini')).toBe(131072);
-@@ -500,6 +507,13 @@ describe('tokenLimit with output type', () => {
+@@ -581,6 +588,13 @@ describe('tokenLimit with output type', () => {
        expect(hasExplicitOutputLimit('gemini-4-neon')).toBe(true);
      });
  
@@ -99,10 +99,10 @@ index 666e65ee04..4eb3775714 100644
        expect(tokenLimit('gemini-3-pro-preview', 'output')).toBe(65536);
        expect(tokenLimit('gemini-3-flash-preview', 'output')).toBe(65536);
 diff --git a/packages/core/src/core/tokenLimits.ts b/packages/core/src/core/tokenLimits.ts
-index 0e414c614b..27a94c76fa 100644
+index c57004abcf..b0e5bc1906 100644
 --- a/packages/core/src/core/tokenLimits.ts
 +++ b/packages/core/src/core/tokenLimits.ts
-@@ -137,6 +137,7 @@ const LIMITS = {
+@@ -167,6 +167,7 @@ const LIMITS = {
    '384k': 384_000, // vendor-declared decimal, DeepSeek V4 max output
    '400k': 400_000, // vendor-declared decimal, used by OpenAI GPT-5.x
    '512k': 524_288,
@@ -110,7 +110,7 @@ index 0e414c614b..27a94c76fa 100644
    '1m': 1_000_000,
    // Output token limits (typically much smaller than input limits)
    '4k': 4_096,
-@@ -264,6 +265,7 @@ const PATTERNS: Array<[RegExp, TokenCount]> = [
+@@ -307,6 +308,7 @@ const PATTERNS: PatternEntry[] = [
    // -------------------
    // OpenAI
    // -------------------
@@ -118,8 +118,8 @@ index 0e414c614b..27a94c76fa 100644
    [/^gpt-5/, LIMITS['272k']], // GPT-5.x: 272K input (400K total - 128K output)
    [/^gpt-/, LIMITS['128k']], // GPT fallback (4o, 4.1, etc.): 128K
    [/^o\d/, LIMITS['200k']], // o-series (o3, o4-mini, etc.): 200K
-@@ -354,6 +356,7 @@ const OUTPUT_PATTERNS: Array<[RegExp, TokenCount]> = [
-   [/^gemini-/, LIMITS['8k']], // Gemini fallback: 8K
+@@ -413,6 +415,7 @@ const OUTPUT_PATTERNS: Array<[RegExp, TokenCount]> = [
+   [/^(?!gemini-[34].*-image(?:-|$))gemini-/, LIMITS['8k']], // Gemini fallback (1.5, 2.0): 8K
  
    // OpenAI
 +  [/^gpt-6/, LIMITS['128k']], // GPT-6.x: 128K

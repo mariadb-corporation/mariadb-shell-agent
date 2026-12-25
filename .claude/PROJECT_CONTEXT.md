@@ -37,11 +37,12 @@ Read the file for the area you work on.
   untested end to end; test gate, leak scans of source and both `.vsix` files, VS
   Code and Theia UI checks, CLI request capture (system prompt, headers, DNS/connections), chat against an
   OpenAI-compatible local server, and the daemon bridge in Theia (no direct browser requests to the
-  daemon).
+  daemon) with the retired patch 0003; upstream's extension-host proxy that replaces it is not checked
+  there yet (Next steps).
 - Known issues:
   - Upstream `main` sometimes does not compile (racing PRs); sync with `--to <last good rev>` until it does.
-  - Cloud Workbench: terminal, live-browser, voice and local-files features need WebSockets the bridge does not
-    carry.
+  - Cloud Workbench: terminal, live-browser, voice and local-files features need WebSockets the extension-host
+    proxy does not carry.
   - Theia stores view-container icon classes (`plugin-view-container-icon-<n>`, numbered by load order) in
     the browser's saved layout; after plugin changes icons can swap until F1 → Reset Workbench Layout.
   - Upstream tests that fail or flake on their own (verify attributes them to upstream): `server.test`
@@ -74,7 +75,7 @@ Read the file for the area you work on.
 2. Bridge the Web Shell WebSockets (terminal etc.) if the Cloud Workbench needs them.
 3. Upstream PR candidate without a patch: the extension's NOTICES.txt omits the bundled CLI's
    dependencies (`generate-notices.js` seeds from the extension's `dependencies` only).
-   Patches 0001–0007, 0011–0014 and 0017 are candidates for upstream pull requests (0009/0010/0015/0016/0018–0020 are product
+   Patches 0001, 0002, 0004–0007, 0011–0014 and 0017 are candidates for upstream pull requests (0009/0010/0015/0016/0018–0020 are product
    choices) (QwenLM requires an approved issue
    first, small Conventional-Commits PRs, an E2E report comment; clean MariaDB wording and copyright
    headers out first); accepted ones retire the patches.
@@ -88,7 +89,10 @@ Read the file for the area you work on.
    exports (vscode-extension PR #66), check the chip, the prompt line, the selection label and
    slash commands in VS Code (sidebar and editor-panel chat) and in `mariadb-shell-workbench`.
 7. Multi-user Cloud Workbench: one IDE instance per user (shared workspace, `~/.mariadb-shell-agent` and OS account
-   otherwise); the bridge already works per extension host.
+   otherwise); upstream's daemon proxy already works per extension host.
+8. Daemon proxy in Theia: patch 0003 is retired in favour of upstream's extension-host proxy
+   (`host-proxy` mode). In `mariadb-shell-workbench`, check that the chat works and the browser
+   makes no direct requests to the daemon port.
 
 ## Gotchas / things not to repeat
 
@@ -122,7 +126,8 @@ Read the file for the area you work on.
   plugin id; plain `onUri` activation becomes `onUri:<uriScheme>://<id>`.
 - Theia webviews: open Theia on `localhost` (webviews use `<uuid>.webview.localhost`); Playwright's Firefox
   renders them blank, use Chrome (`channel: 'chrome'`). Locally the browser can reach the daemon anyway,
-  so test the bridge by asserting zero direct browser requests to the daemon port.
+  so test upstream's extension-host proxy by asserting zero direct browser requests to the daemon
+  port.
 - Extension tests import core's built `dist/`: after changing core (or after a rebrand), run
   `npm run build` in `packages/core` first, or they test stale presets.
 - Test a rule or patch change end to end in a scratch worktree: `git worktree add --detach <dir>
@@ -143,7 +148,8 @@ Read the file for the area you work on.
   shipping.
 - macOS has no `timeout` command; bound test runs inside the Node script instead.
 - A new upstream workspace package that the CLI, extension or Web Shell depends on (e.g. `packages/serve`,
-  `packages/settings` in the f197feea1c sync) gets no rules until it is in `SHIPPED_DIRS`
+  `packages/settings` in the f197feea1c sync, `packages/acp-protocol` and `packages/sdk-protocol` in
+  the 8f9fbec530 sync) gets no rules until it is in `SHIPPED_DIRS`
   (`rebrand/lib.mjs`), and no tests until it is in `verify.mjs`'s `PACKAGES` and `ci.yml`'s matrix.
   Symptom: tests of moved code fail because one side was rewritten (`alibaba-inc.invalid`) and the
   other not. After a sync, compare `git ls-tree upstream/main packages/` with the list.

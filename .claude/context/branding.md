@@ -7,8 +7,9 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
 - **Alibaba removal (`alibaba.mjs`)**:
   - Alibaba-run hosts (aliyuncs, aliyun, alibabacloud, alibaba-inc, qwen.ai/.com, qwencloud(api),
     modelscope, …) get TLD `.invalid` in shipped code, tests and docs (also escaped regex spellings,
-    case-preserving). QwenLM GitHub/docs/ghcr URLs likewise, except `/review` test sample data and the
-    managed-runtime contract `$id`s; the CSI driver name `diskplugin.csi.alibabacloud.com` stays.
+    case-preserving). QwenLM GitHub/docs/ghcr URLs likewise, except test sample data (`SAMPLE_DATA`
+    in `alibaba.mjs`: the `/review` tests, hosted WebFetch, and PR tests whose code treats github.com
+    apart from Enterprise hosts; allowlisted in the leak scan) and the managed-runtime contract `$id`s; the CSI driver name `diskplugin.csi.alibabacloud.com` stays.
   - Alibaba presets stay registered (reasoning overrides, the extension's plan definitions and web search
     look them up) but are filtered out of the picker groups, the ACP provider list, the Web Shell
     catalog and the CLI dialogs' main menus; the extension's Coding Plan settings are removed from its
@@ -18,7 +19,9 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
     registered (existing settings keep working) but are not offered; their upstream tests that walk
     to them are in `skipped-tests.mjs`.
   - Usage statistics and auto-update default off — two default paths each (`?? true` in config and in
-    `resolveUsageStatisticsEnabled`; `enableAutoUpdate !== false` checks) plus schema defaults and the settings reference
+    `resolveUsageStatisticsEnabled`; `enableAutoUpdate !== false` checks in `packages/cli/src` and
+    `packages/serve/src`) plus schema defaults (`packages/settings/src/config/settingsSchema.ts`; the
+    CLI's `settingsSchema.ts` is a re-export) and the settings reference
     (`docs/users/configuration/settings.md`, checked by `settings-docs-sync.test`); the
     analytics endpoint is `usage-statistics.invalid` with an empty app id; dist npm name
     `@mariadb/mariadb-shell-agent` (npm self-update finds nothing); no OpenRouter/Requesty attribution headers.
@@ -26,16 +29,24 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
     wins) runs only with usage statistics on, so it is off by default here too; the CLI's sandbox handoff
     always carries the refresh switch "off".
 - **Channels (`channels.mjs`)**: the QQ Bot channel leaves the CLI bundle (its connector is
-  `UNLICENSED`, see gotchas): registry entry in `channel-registry.ts`, `@qwen-code/channel-qqbot` in
-  `packages/cli/package.json` and the matching lines of the `packages/cli` importer in
-  `pnpm-lock.yaml` (so `--frozen-lockfile` still matches), `docs/users/features/channels/qqbot.md`
+  `UNLICENSED`, see gotchas): registry entry in `packages/serve/src/support/commands/channel/channel-registry.ts`, the QQ
+  spec of the managed channel path (`managed.ts` there; its QQ dispatch test is skipped),
+  `@qwen-code/channel-qqbot` in `packages/cli/package.json` and `packages/serve/package.json` and
+  the matching lines of both importers in `pnpm-lock.yaml` (so `--frozen-lockfile` still matches), `docs/users/features/channels/qqbot.md`
   with its `_meta.ts` entry and overview links. `packages/channels/qqbot` stays in the workspace.
 - **Names**: `~/.mariadb-shell-agent` and `<project>/.mariadb-shell-agent` (the repo's own project dir is renamed too),
   `MARIADB-SHELL-AGENT.md`, `.mariadb-shell-agentignore`, commands `mariadb-shell-agent`/`msa` (also in help text and logs),
   extension ids `mariadb-shell-agent.*`, terminal title "MariaDB Shell Agent - <folder>", `/review` footer.
   `MARIADB_SHELL_AGENT_<X>` overrides `QWEN_<X>`/`QWEN_CODE_<X>` via a generated
-  `packages/cli/src/mariadb-env-aliases.ts`, imported first by `packages/cli/src/cli.ts` (not `index.ts`:
+  `packages/cli/src/mariadb-env-aliases.ts` (from the `QWEN_*` reads, `process.env`/`env` and
+  `isEnvTruthy('…')`, in cli, core, acp-bridge, acp-protocol, sdk-protocol, serve, settings and the
+  extension), imported first by `packages/cli/src/cli.ts` (not `index.ts`:
   `index.test.ts` loads `index.ts` with fixture modules).
+  Size and length budgets that grow with the names and our patches are raised in
+  `name-length.mjs`, among them the exported transcript's renderer: `MEASURED_DOCUMENT_RUNTIME_BYTES`
+  in `packages/web-templates/src/export-html/build.mjs` gets `+ 2_500` (it bundles Web Shell code,
+  about 2 KB larger in the fork; the 8f9fbec530 build was 261 bytes over upstream's hard limit,
+  which fails the build). Upstream's warning and hard limit stay relative to it.
 - **Outbound identity (`outbound.mjs`)**: User-Agent `MariaDBShellAgent/<version>` (model providers,
   preconnect), `mariadb-shell-agent` for downloads, MCP client name `mariadb-shell-agent-mcp-client-<server>`, ACP agent
   name `mariadb-shell-agent`, system settings paths (`/etc/mariadb-shell-agent`, `ProgramData\mariadb-shell-agent`,

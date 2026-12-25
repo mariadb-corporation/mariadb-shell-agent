@@ -13,10 +13,10 @@ request. The memory catalog is not part of it (upstream keeps its snapshots
 in history and records them separately). Tool-result turns are not covered.
 
 diff --git a/packages/core/src/core/client.test.ts b/packages/core/src/core/client.test.ts
-index 4c0dba936e..69cddf8646 100644
+index adf815aff2..0b9e9e2900 100644
 --- a/packages/core/src/core/client.test.ts
 +++ b/packages/core/src/core/client.test.ts
-@@ -14245,6 +14245,34 @@ Other open files:
+@@ -14444,6 +14444,34 @@ Other open files:
          );
        });
  
@@ -52,10 +52,10 @@ index 4c0dba936e..69cddf8646 100644
          const mockMessageBus = promptSubmitBus({ output: undefined });
  
 diff --git a/packages/core/src/core/client.ts b/packages/core/src/core/client.ts
-index 3cc4ec8ce3..d124b2beaa 100644
+index 407295d306..366cdbc2a9 100644
 --- a/packages/core/src/core/client.ts
 +++ b/packages/core/src/core/client.ts
-@@ -5865,6 +5865,17 @@ export class LlmClient {
+@@ -6005,6 +6005,17 @@ export class LlmClient {
        // actual history push (see `userContentPushSnapshotKey`); a
        // client-side snapshot taken here would still cover the send-lock
        // and compression awaits between `turn.run` and that push.
@@ -74,10 +74,10 @@ index 3cc4ec8ce3..d124b2beaa 100644
        pushInitiated = true;
        agentOutput.beginResponse();
 diff --git a/packages/core/src/services/chatRecordingService.test.ts b/packages/core/src/services/chatRecordingService.test.ts
-index cc0d47474b..70261e25fd 100644
+index 2c59d680c8..135e9a8925 100644
 --- a/packages/core/src/services/chatRecordingService.test.ts
 +++ b/packages/core/src/services/chatRecordingService.test.ts
-@@ -39,6 +39,7 @@ import {
+@@ -40,6 +40,7 @@ import {
    collectSessionTurnState,
    computeInitialTurnFromHistory,
  } from './session-turn-state.js';
@@ -85,7 +85,7 @@ index cc0d47474b..70261e25fd 100644
  import type { Content, Part } from '@google/genai';
  import type { FileDiff, McpAppResultDisplay } from '../tools/tools.js';
  import {
-@@ -580,6 +581,51 @@ describe('ChatRecordingService', () => {
+@@ -602,6 +603,51 @@ describe('ChatRecordingService', () => {
      });
    });
  
@@ -138,10 +138,10 @@ index cc0d47474b..70261e25fd 100644
      const hookText = [
        '<qwen:user-prompt-submit-context>',
 diff --git a/packages/core/src/services/chatRecordingService.ts b/packages/core/src/services/chatRecordingService.ts
-index d20a0c6da3..c2b72fbf3e 100644
+index 9756a4777b..a1432c3ad0 100644
 --- a/packages/core/src/services/chatRecordingService.ts
 +++ b/packages/core/src/services/chatRecordingService.ts
-@@ -509,6 +509,7 @@ export interface ChatRecord extends TelemetryDeletionIds {
+@@ -540,6 +540,7 @@ export interface ChatRecord extends TelemetryDeletionIds {
      | 'session_source'
      | 'session_execution_engine'
      | 'omni_recall'
@@ -149,7 +149,7 @@ index d20a0c6da3..c2b72fbf3e 100644
      | 'session_model'
      | 'session_approval_mode'
      | 'session_workflow_mode'
-@@ -665,7 +666,8 @@ export interface ChatRecord extends TelemetryDeletionIds {
+@@ -699,7 +700,8 @@ export interface ChatRecord extends TelemetryDeletionIds {
      | GoalTurnEndRecordPayload
      | TurnResultRecordPayload
      | AgentMessageRecordPayload
@@ -159,7 +159,7 @@ index d20a0c6da3..c2b72fbf3e 100644
  
    /** Background subagent that produced this record (e.g. "explore-7f3c"). */
    agentId?: string;
-@@ -726,6 +728,15 @@ export interface NotificationRecordPayload {
+@@ -760,6 +762,15 @@ export interface NotificationRecordPayload {
    };
  }
  
@@ -174,8 +174,8 @@ index d20a0c6da3..c2b72fbf3e 100644
 +
  export interface BackgroundNotificationDeliveryRecordPayload {
    taskId: string;
- }
-@@ -4824,6 +4835,43 @@ export class ChatRecordingService {
+   /**
+@@ -4943,6 +4954,43 @@ export class ChatRecordingService {
     * this record the transcript would never show what memory the model was
     * given — the trajectory exporter reads it back as `turn.recall`.
     */
@@ -220,10 +220,10 @@ index d20a0c6da3..c2b72fbf3e 100644
      try {
        const record: ChatRecord = {
 diff --git a/packages/core/src/services/session-api-history.test.ts b/packages/core/src/services/session-api-history.test.ts
-index a4ac9c1472..f3027cd5fe 100644
+index aa9897b91f..968f4588fa 100644
 --- a/packages/core/src/services/session-api-history.test.ts
 +++ b/packages/core/src/services/session-api-history.test.ts
-@@ -1592,3 +1592,69 @@ describe('prompt resolution across tool-loop continuations', () => {
+@@ -1736,3 +1736,69 @@ describe('prompt resolution across tool-loop continuations', () => {
      expect(findApiHistoryPromptIndex(history, 'session########1')).toBe(-1);
    });
  });
@@ -294,18 +294,18 @@ index a4ac9c1472..f3027cd5fe 100644
 +  });
 +});
 diff --git a/packages/core/src/services/session-api-history.ts b/packages/core/src/services/session-api-history.ts
-index 9bd5fe657b..d4da87496d 100644
+index 69a6c61049..93ed8d7791 100644
 --- a/packages/core/src/services/session-api-history.ts
 +++ b/packages/core/src/services/session-api-history.ts
-@@ -14,6 +14,7 @@ import type {
+@@ -16,6 +16,7 @@ import type {
    GoalTurnEndRecordPayload,
    MicrocompactionRecordPayload,
    NotificationRecordPayload,
 +  SentUserContentRecordPayload,
+   SessionSourceRecordPayload,
    SlashCommandRecordPayload,
    TurnResultRecordPayload,
-   UserPromptRecordPayload,
-@@ -586,6 +587,10 @@ export class SessionApiHistoryAccumulator {
+@@ -725,6 +726,10 @@ export class SessionApiHistoryAccumulator {
          }
          return;
        }
@@ -314,10 +314,10 @@ index 9bd5fe657b..d4da87496d 100644
 +        return;
 +      }
        if (!isApiHistoryCompressionCandidate(record)) return;
+       this.rejectedPromptIds.clear();
        const payload = record.systemPayload as ChatCompressionRecordPayload;
-       this.compressionCandidate = payload.compressedHistory;
-@@ -674,6 +679,41 @@ export class SessionApiHistoryAccumulator {
-     this.lastMaterialRecord = record;
+@@ -862,6 +867,41 @@ export class SessionApiHistoryAccumulator {
+     return this.summaryTurns.length ? { summaryTurns: this.summaryTurns } : {};
    }
  
 +  /**
@@ -358,44 +358,8 @@ index 9bd5fe657b..d4da87496d 100644
    getCompletedToolCallIds(): string[] {
      return [...this.completedToolCallIds];
    }
-diff --git a/packages/core/src/utils/message-group-deletion.ts b/packages/core/src/utils/message-group-deletion.ts
-index 75d9cbd533..5d4d91c135 100644
---- a/packages/core/src/utils/message-group-deletion.ts
-+++ b/packages/core/src/utils/message-group-deletion.ts
-@@ -186,6 +186,7 @@ const GROUP_SYSTEM_SUBTYPES = new Set([
-   'ui_telemetry',
-   'at_command',
-   'omni_recall',
-+  'sent_user_content',
-   'user_text_elements',
-   'turn_result',
-   'turn_attempt',
-diff --git a/packages/core/src/utils/transcript-records.test.ts b/packages/core/src/utils/transcript-records.test.ts
-index ef41bc939e..e72b77d0c5 100644
---- a/packages/core/src/utils/transcript-records.test.ts
-+++ b/packages/core/src/utils/transcript-records.test.ts
-@@ -481,6 +481,7 @@ describe('validateTranscriptRecord', () => {
-     session_source: true,
-     session_execution_engine: true,
-     omni_recall: true,
-+    sent_user_content: true,
-     session_model: true,
-     session_approval_mode: true,
-     session_workflow_mode: true,
-diff --git a/packages/core/src/utils/transcript-records.ts b/packages/core/src/utils/transcript-records.ts
-index 9b3190ebdc..02f4f09544 100644
---- a/packages/core/src/utils/transcript-records.ts
-+++ b/packages/core/src/utils/transcript-records.ts
-@@ -151,6 +151,7 @@ export const KNOWN_RECORD_SUBTYPES: ReadonlySet<string> = new Set([
-   'session_source',
-   'session_model',
-   'omni_recall',
-+  'sent_user_content',
-   'session_execution_engine',
-   'session_sources_snapshot',
-   GENERATED_UI_STATE_SUBTYPE,
 diff --git a/packages/core/src/services/session-export-scanner.test.ts b/packages/core/src/services/session-export-scanner.test.ts
-index 8180d26859..45ff08699b 100644
+index 42de2b3270..bef7662027 100644
 --- a/packages/core/src/services/session-export-scanner.test.ts
 +++ b/packages/core/src/services/session-export-scanner.test.ts
 @@ -455,7 +455,11 @@ describe('session-export-scanner', () => {
@@ -411,3 +375,39 @@ index 8180d26859..45ff08699b 100644
        expect(knownSubtypes.length).toBeGreaterThanOrEqual(40);
        const filePath = path.join(tmpDir, 'all-subtypes.jsonl');
        const lines: string[] = [
+diff --git a/packages/core/src/utils/message-group-deletion.ts b/packages/core/src/utils/message-group-deletion.ts
+index 933a92d5de..fc9167dc08 100644
+--- a/packages/core/src/utils/message-group-deletion.ts
++++ b/packages/core/src/utils/message-group-deletion.ts
+@@ -186,6 +186,7 @@ const GROUP_SYSTEM_SUBTYPES = new Set([
+   'ui_telemetry',
+   'at_command',
+   'omni_recall',
++  'sent_user_content',
+   'user_text_elements',
+   'turn_result',
+   'turn_attempt',
+diff --git a/packages/core/src/utils/transcript-records.test.ts b/packages/core/src/utils/transcript-records.test.ts
+index 91ddf8e592..fa9e1f12a8 100644
+--- a/packages/core/src/utils/transcript-records.test.ts
++++ b/packages/core/src/utils/transcript-records.test.ts
+@@ -482,6 +482,7 @@ describe('validateTranscriptRecord', () => {
+     session_source: true,
+     session_execution_engine: true,
+     omni_recall: true,
++    sent_user_content: true,
+     session_model: true,
+     session_approval_mode: true,
+     session_workflow_mode: true,
+diff --git a/packages/core/src/utils/transcript-records.ts b/packages/core/src/utils/transcript-records.ts
+index b779f69e72..2bc938dc60 100644
+--- a/packages/core/src/utils/transcript-records.ts
++++ b/packages/core/src/utils/transcript-records.ts
+@@ -159,6 +159,7 @@ export const KNOWN_RECORD_SUBTYPES: ReadonlySet<string> = new Set([
+   'session_source',
+   'session_model',
+   'omni_recall',
++  'sent_user_content',
+   'session_execution_engine',
+   'session_sources_snapshot',
+   GENERATED_UI_STATE_SUBTYPE,

@@ -9,7 +9,7 @@
  * Contextual tip registry — defines tips, their conditions, and display rules.
  */
 
-import { type CompactionThresholds } from '@qwen-code/qwen-code-core';
+import type { CompactionThresholds } from '@qwen-code/qwen-code-core';
 
 export type TipTrigger = 'startup' | 'post-response';
 

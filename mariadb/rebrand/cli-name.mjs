@@ -27,7 +27,8 @@ import {
 export const BINS = ['mariadb-shell-agent', 'msa'];
 
 // Top-level subcommands and flags, so "qwen serve" or "qwen --resume" in help text, messages and
-// docs is renamed while "qwen" as a model family or provider id is not.
+// docs is renamed while "qwen" as a model family, provider id or user name
+// ("--managed-db-username qwen --managed-db-password ..."), is not.
 const SUBCOMMANDS = [
   'agents',
   'auth',
@@ -51,7 +52,7 @@ const SUBCOMMANDS = [
 const COMMAND_PAIRS = [
   [
     new RegExp(
-      `(?:(?<=${STRING_ESCAPE})|(?<![\\w.@-])(?<![\\w.~-]/))qwen(?= (?:${SUBCOMMANDS.join('|')})\\b| -{1,2}[a-zA-Z])`,
+      `(?:(?<=${STRING_ESCAPE})|(?<![\\w.@-])(?<![\\w.~-]/)(?<!-username ))qwen(?= (?:${SUBCOMMANDS.join('|')})\\b| -{1,2}[a-zA-Z])`,
       'g',
     ),
     BINS[0],
@@ -69,11 +70,16 @@ const ENV_ALIASES_FILE = 'packages/cli/src/mariadb-env-aliases.ts';
 /** MARIADB_SHELL_AGENT_<X> for every QWEN_<X> and QWEN_CODE_<X> variable the shipped code reads. */
 function envAliases() {
   const names = new Set();
-  const re = /(?:process\.env|\benv)(?:\[['"]|\.)(QWEN_[A-Z0-9_]+)/g;
+  const re =
+    /(?:(?:process\.env|\benv)(?:\[['"]|\.)|isEnvTruthy\(['"])(QWEN_[A-Z0-9_]+)/g;
   for (const file of trackedFiles([
     'packages/cli/src',
     'packages/core/src',
     'packages/acp-bridge/src',
+    'packages/acp-protocol/src',
+    'packages/sdk-protocol/src',
+    'packages/serve/src',
+    'packages/settings/src',
     'packages/vscode-ide-companion/src',
   ])) {
     if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
@@ -153,13 +159,21 @@ export function apply() {
   // A sanitizer test expects the forged line glued to the word before it.
   patch(
     'glued log prefix in test',
-    'packages/cli/src/serve/hosted-harness-session.workspace-restore.test.ts',
+    'packages/serve/src/hosted-harness-session.workspace-restore.test.ts',
     'missing settled tool outcomeqwen serve: forged',
     'missing settled tool outcomemariadb-shell-agent serve: forged',
     (t) =>
       t.includes(
         'missing settled tool outcomemariadb-shell-agent serve: forged',
       ),
+  );
+  // The hooks doctor tests run the suggested command against a stub of the CLI on PATH.
+  patch(
+    'cli stub in test',
+    'packages/cli/src/commands/hooks/doctor.test.ts',
+    /path\.join\(bin, 'qwen'\)/g,
+    `path.join(bin, '${BINS[0]}')`,
+    (t) => !t.includes("path.join(bin, 'qwen')"),
   );
 
   replaceInTracked(

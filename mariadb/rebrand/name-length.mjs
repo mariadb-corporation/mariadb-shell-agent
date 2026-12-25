@@ -63,14 +63,40 @@ export function apply() {
     expect(screen.queryByText(items[2]!.label)).toBeNull();`),
   );
 
-  // The bundled skills' descriptions name the product several times, so their listing in the
-  // prompt grows with the name; the budget grows by the same amount.
+  // The bundled skills' descriptions name the product several times, and the repository's own
+  // development skills name the CLI, so their listings grow with the name; the budgets grow by
+  // the same amount. (Above the listing cap the repository's skills are listed shorter, which
+  // only its developers see.)
   patch(
     'name length',
     'packages/core/src/skills/bundled-skills.integration.test.ts',
-    'const BUNDLED_LISTING_BUDGET = 6_800;',
-    'const BUNDLED_LISTING_BUDGET = 6_900;',
-    (t) => t.includes('const BUNDLED_LISTING_BUDGET = 6_900;'),
+    "['bundled', bundledDir, 3_550],",
+    "['bundled', bundledDir, 3_650],",
+    (t) => t.includes("['bundled', bundledDir, 3_650],"),
+  );
+  patch(
+    'name length',
+    'packages/core/src/skills/bundled-skills.integration.test.ts',
+    "['project', projectDir, 4_440],",
+    "['project', projectDir, 4_540],",
+    (t) => t.includes("['project', projectDir, 4_540],"),
+  );
+  patch(
+    'name length',
+    'packages/core/src/skills/bundled-skills.integration.test.ts',
+    /(expect\(renderAvailableSkillsBlock\(entries\)\.length\)\.toBeLessThanOrEqual\(\n\s+MAX_SKILL_LISTING_CHARS)(,)/,
+    '$1 + 200$2',
+    (t) => t.includes('MAX_SKILL_LISTING_CHARS + 200,'),
+  );
+
+  // The exported transcript's renderer bundles Web Shell code, which the product name and our
+  // patches make about 2 KB larger: the measured size its budgets are based on grows by 2.5 KB.
+  patch(
+    'name length',
+    'packages/web-templates/src/export-html/build.mjs',
+    /const MEASURED_DOCUMENT_RUNTIME_BYTES = (\d[\d_]*);/,
+    (_, n) => `const MEASURED_DOCUMENT_RUNTIME_BYTES = ${n} + 2_500;`,
+    (t) => /const MEASURED_DOCUMENT_RUNTIME_BYTES = [\d_]+ \+ 2_500;/.test(t),
   );
 
   // The resident memory policy names the config directory and the product: its per-turn budget

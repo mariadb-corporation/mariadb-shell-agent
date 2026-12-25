@@ -30,7 +30,10 @@ const expectedManifest = {
   label: 'MariaDB Shell Agent',
   rules: [
     {
-      paths: ['packages/cli/src/commands/review/**'],
+      paths: [
+        'packages/cli/src/commands/review/**',
+        'packages/serve/src/support/commands/review/**',
+      ],
       domains: ['cli', 'review'],
       recommendedTests: ['review'],
       requiredConfigurations: ['node22'],

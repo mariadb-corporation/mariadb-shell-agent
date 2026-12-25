@@ -1,7 +1,6 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
- * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -34,10 +33,11 @@ import { spawnSync } from 'node:child_process';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TeamCreateTool } from './team-create.js';
 
-vi.mock('../config/storage.js', () => {
+vi.mock('../config/storage.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../config/storage.js')>();
   let mockDir = '/tmp/test';
   return {
-    QWEN_DIR: '.mariadb-shell-agent',
+    ...actual,
     Storage: {
       getGlobalQwenDir: () => mockDir,
     },

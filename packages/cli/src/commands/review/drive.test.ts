@@ -43,7 +43,7 @@ import { BRIEFS } from './lib/agent-briefs.js';
 import {
   writeStdoutLine,
   writeStderrLineSafe,
-} from '../../utils/stdioHelpers.js';
+} from '@qwen-code/serve/support/utils/stdioHelpers.js';
 import { reviewSourceRoots, reviewSourcesDigest } from './lib/stale-bundle.js';
 import {
   FOREIGN_DIGEST,
@@ -54,7 +54,7 @@ import { expectWithinLatencyBudget } from '../../test-utils/latency-budget.js';
 
 // The handler's output goes through the same helpers the parse-args suite
 // mocks; the wiring tests below intercept them so no real terminal is touched.
-vi.mock('../../utils/stdioHelpers.js', () => ({
+vi.mock('@qwen-code/serve/support/utils/stdioHelpers.js', () => ({
   writeStdoutLine: vi.fn(),
   writeStderrLine: vi.fn(),
   writeStderrLineSafe: vi.fn(),

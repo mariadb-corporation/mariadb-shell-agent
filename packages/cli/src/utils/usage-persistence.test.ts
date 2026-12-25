@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2025 Qwen
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -14,7 +15,11 @@ import {
   uiTelemetryService,
   type UiEvent,
 } from '@qwen-code/qwen-code-core/telemetry/uiTelemetry.js';
-import { persistSessionUsageOnClose } from './usage-persistence.js';
+import {
+  flushRunUsageOnSessionSwap,
+  persistRunUsageOnExit,
+  persistSessionUsageOnClose,
+} from './usage-persistence.js';
 
 function apiResponseEvent(
   model: string,
@@ -234,6 +239,44 @@ describe('persistSessionUsageOnClose', () => {
         project: '/proj/b',
         execIds: ['exec-b-sibling'],
       },
+    ]);
+  });
+
+  it('persists the owning storage project root instead of a worktree targetDir across close, exit, and swap paths', () => {
+    const worktreeConfig = {
+      getProjectRoot: () =>
+        '/repo/.mariadb-shell-agent/worktrees/bold-owl-123456',
+      getSessionId: () => 'sess-exit',
+      storage: {
+        getProjectRoot: () => '/repo',
+      },
+    } as unknown as Config;
+
+    uiTelemetryService.addEvent(
+      apiResponseEvent('qwen-max', 100, 20, 'exec-close'),
+      'sess-close',
+    );
+    persistSessionUsageOnClose(worktreeConfig, 'sess-close');
+
+    uiTelemetryService.reset();
+    uiTelemetryService.addEvent(
+      apiResponseEvent('qwen-max', 200, 30, 'exec-exit'),
+    );
+    persistRunUsageOnExit(worktreeConfig);
+
+    uiTelemetryService.reset();
+    uiTelemetryService.addEvent(
+      apiResponseEvent('qwen-max', 300, 40, 'exec-swap'),
+    );
+    flushRunUsageOnSessionSwap(worktreeConfig, 'sess-swap');
+
+    const records = readRecords();
+    expect(
+      records.map((r) => ({ sessionId: r.sessionId, project: r.project })),
+    ).toEqual([
+      { sessionId: 'sess-close', project: '/repo' },
+      { sessionId: 'sess-exit', project: '/repo' },
+      { sessionId: 'sess-swap', project: '/repo' },
     ]);
   });
 });

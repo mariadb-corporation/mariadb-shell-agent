@@ -23,8 +23,8 @@ export function apply() {
     'outbound identity',
     [...SHIPPED_DIRS, ...DOCS_DIRS],
     [
-      // `QwenCode/<version> (<os>; <arch>)` and the preconnect agent.
-      [/\bQwenCode(?=\/|-Preconnect\/)/g, 'MariaDBShellAgent'],
+      // `QwenCode/<version> (<os>; <arch>)` and the preconnect agent, also in test regexes.
+      [/\bQwenCode(?=\\?\/|-Preconnect\\?\/)/g, 'MariaDBShellAgent'],
       // Skill and runtime downloads (`'User-Agent': 'qwen-code'`, `` `qwen-code/${version}` ``).
       [/('User-Agent': ['`])qwen-code(?=['`/])/g, '$1mariadb-shell-agent'],
       // MCP client name sent in every MCP initialize request.

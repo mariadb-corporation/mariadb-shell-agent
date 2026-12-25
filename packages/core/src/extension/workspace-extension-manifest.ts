@@ -18,6 +18,7 @@ import { realPathWithin } from './gemini-converter.js';
 import {
   ExtensionStoreInUseError,
   canonicalizeWorkspacePath,
+  type ClearWorkspaceActivationOptions,
   type ExtensionActivation,
   type ExtensionActivationResult,
   type ExtensionIdentity,
@@ -868,6 +869,7 @@ export async function commitWorkspaceInstallDeclaration(params: {
     snapshot = await extensionStore.clearWorkspaceActivation(
       identity,
       workspacePath,
+      { preserveSourceDigest: true },
     );
   } catch (error) {
     // Keep the temporary override if a turn lease blocks adoption.
@@ -949,6 +951,7 @@ export async function removeWorkspaceManifestDeclarationEntry(params: {
     workspacePath: string,
   ) => string;
   onManifestUpdated?: (manifest: WorkspaceExtensionsManifest | null) => void;
+  clearOptions?: ClearWorkspaceActivationOptions;
 }): Promise<ExtensionStoreSnapshot | null> {
   // The manifest write is the commit point: remove the declaration first so a
   // failed write preserves both the declaration and its host-local
@@ -965,6 +968,7 @@ export async function removeWorkspaceManifestDeclarationEntry(params: {
       id,
       removedName,
       params.workspacePath,
+      params.clearOptions,
     );
   if (params.clearLocalSettings) {
     const envPath = params.extensionStore.workspaceEnvFilePath(

@@ -373,7 +373,7 @@ index 3515d22d20..67eaa98d35 100644
      await renderApp();
  
 diff --git a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
-index 15fc3e2dbd..f47f47faca 100644
+index 6bd18326f3..173ec2d6ce 100644
 --- a/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 +++ b/packages/vscode-ide-companion/src/webview/EmbeddedApp.tsx
 @@ -26,6 +26,11 @@ import {
@@ -388,7 +388,7 @@ index 15fc3e2dbd..f47f47faca 100644
  import {
    normalizeTranscriptQuery,
    SessionHistoryDropdown,
-@@ -236,6 +241,13 @@ const VSCODE_EMBEDDED_CSS = `
+@@ -243,6 +248,13 @@ const VSCODE_EMBEDDED_CSS = `
      background: var(--vscode-toolbar-hoverBackground);
      outline: none;
    }
@@ -402,7 +402,7 @@ index 15fc3e2dbd..f47f47faca 100644
    .qwen-vscode-toolbar-start {
      display: inline-flex;
      min-width: 0;
-@@ -418,6 +430,14 @@ export function EmbeddedApp() {
+@@ -426,6 +438,14 @@ export function EmbeddedApp() {
        }
      | undefined
    >(undefined);
@@ -417,15 +417,15 @@ index 15fc3e2dbd..f47f47faca 100644
    const [hostNotice, setHostNotice] = useState<HostNotice>();
    const [accountInfo, setAccountInfo] = useState<AccountInfo>();
    const [insightProgress, setInsightProgress] = useState<InsightProgress>();
-@@ -481,7 +501,6 @@ export function EmbeddedApp() {
-     [daemonBaseUrl, daemonToken],
+@@ -505,7 +525,6 @@ export function EmbeddedApp() {
+     [daemonBaseUrl, daemonToken, daemonFetch],
    );
  
 -  const authRequest = useRef<AbortController | null>(null);
    const subscriptionTransport = useMemo(
      () =>
        daemonClient && {
-@@ -506,7 +525,6 @@ export function EmbeddedApp() {
+@@ -530,7 +549,6 @@ export function EmbeddedApp() {
      setSubscriptionFlowId(undefined);
      setSubscriptionDraft(undefined);
      return () => {
@@ -433,7 +433,7 @@ index 15fc3e2dbd..f47f47faca 100644
        subscriptionActivation.current?.reject(
          new DOMException('Cancelled', 'AbortError'),
        );
-@@ -520,33 +538,10 @@ export function EmbeddedApp() {
+@@ -544,33 +562,10 @@ export function EmbeddedApp() {
      };
    }, [daemonClient, runtime?.workspaceCwd, vscode]);
  
@@ -470,7 +470,7 @@ index 15fc3e2dbd..f47f47faca 100644
    };
  
    const activateSubscription = (signal: AbortSignal) =>
-@@ -1132,6 +1127,25 @@ export function EmbeddedApp() {
+@@ -1254,6 +1249,25 @@ export function EmbeddedApp() {
          }
        } else if (message.type === 'accountInfo' && message.data) {
          setAccountInfo(message.data as AccountInfo);
@@ -496,7 +496,7 @@ index 15fc3e2dbd..f47f47faca 100644
        } else if (message.type === 'authState') {
          const state = (message.data as { authenticated?: unknown } | null)
            ?.authenticated;
-@@ -1165,6 +1179,7 @@ export function EmbeddedApp() {
+@@ -1287,6 +1301,7 @@ export function EmbeddedApp() {
          setAuthConnecting(false);
          setAuthError(undefined);
          if (message.type === 'authSuccess') {
@@ -504,7 +504,7 @@ index 15fc3e2dbd..f47f47faca 100644
            if (subscriptionData?.chatProviderConfigured === true) {
              setSubscriptionDraft(undefined);
            }
-@@ -1186,6 +1201,7 @@ export function EmbeddedApp() {
+@@ -1308,6 +1323,7 @@ export function EmbeddedApp() {
          setAuthenticated((current) => current ?? false);
          setAuthConnecting(false);
          setAuthError(undefined);
@@ -512,7 +512,7 @@ index 15fc3e2dbd..f47f47faca 100644
          clearInsight();
        } else if (
          message.type === 'authError' ||
-@@ -1213,6 +1229,13 @@ export function EmbeddedApp() {
+@@ -1335,6 +1351,13 @@ export function EmbeddedApp() {
          }
          setAuthConnecting(false);
          setAuthError(text);
@@ -526,7 +526,7 @@ index 15fc3e2dbd..f47f47faca 100644
          clearInsight();
        } else if (message.type === 'insightProgress' && message.data) {
          const data = message.data as {
-@@ -1805,6 +1828,7 @@ export function EmbeddedApp() {
+@@ -1927,6 +1950,7 @@ export function EmbeddedApp() {
          <QwenOnboarding
            connecting={false}
            t={t}
@@ -534,7 +534,7 @@ index 15fc3e2dbd..f47f47faca 100644
            onGetStarted={() => {
              void openAuthentication();
            }}
-@@ -1868,6 +1892,7 @@ export function EmbeddedApp() {
+@@ -1990,6 +2014,7 @@ export function EmbeddedApp() {
              connecting={authConnecting}
              error={authError}
              t={t}
@@ -542,7 +542,7 @@ index 15fc3e2dbd..f47f47faca 100644
              onGetStarted={() => {
                void openAuthentication();
              }}
-@@ -2469,6 +2494,28 @@ export function EmbeddedApp() {
+@@ -2593,6 +2618,28 @@ export function EmbeddedApp() {
            </div>
          </div>
        )}
@@ -3157,10 +3157,10 @@ index b81065fe6e..ef7f3079e2 100644
        this.authHandler.handle({ type: 'auth' }),
      );
 diff --git a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
-index b5253131e6..518c4a243e 100644
+index 2d3ed958b8..ca7c1974ac 100644
 --- a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
 +++ b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.test.ts
-@@ -596,7 +596,7 @@ describe('WebViewProvider.attachToView', () => {
+@@ -598,7 +598,7 @@ describe('WebViewProvider.attachToView', () => {
    });
  
    it.each([vscode.ExtensionMode.Production, vscode.ExtensionMode.Development])(
@@ -3169,7 +3169,7 @@ index b5253131e6..518c4a243e 100644
      async (extensionMode) => {
        const { provider } = await setupAttachedProvider({
          context: { subscriptions: [], extensionMode },
-@@ -607,10 +607,7 @@ describe('WebViewProvider.attachToView', () => {
+@@ -609,10 +609,7 @@ describe('WebViewProvider.attachToView', () => {
            messageHandler: { route: ReturnType<typeof vi.fn> };
          }
        ).messageHandler;
@@ -3181,7 +3181,7 @@ index b5253131e6..518c4a243e 100644
      },
    );
  
-@@ -691,6 +688,40 @@ describe('WebViewProvider.attachToView', () => {
+@@ -693,6 +690,40 @@ describe('WebViewProvider.attachToView', () => {
      });
    });
  
@@ -3223,10 +3223,10 @@ index b5253131e6..518c4a243e 100644
      const { messageHandler, postMessage } = await setupAttachedProvider({
        captureMessageHandler: true,
 diff --git a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
-index 89d07420ca..cc698283fb 100644
+index a2ff4e1cca..ee5a2c5b11 100644
 --- a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
 +++ b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
-@@ -196,10 +196,11 @@ export class WebViewProvider {
+@@ -193,10 +193,11 @@ export class WebViewProvider {
    /** Guards against concurrent auth-restore / connection init */
    private initializationPromise: Promise<void> | null = null;
    private isReconnecting = false;
@@ -3242,7 +3242,7 @@ index 89d07420ca..cc698283fb 100644
    /** Timestamp (ms) when the current agent task started (first stream chunk) */
    private agentStartTime: number | null = null;
    /** Current tab-dot state: null = no dot, 'orange' = task done. */
-@@ -238,7 +239,7 @@ export class WebViewProvider {
+@@ -236,7 +237,7 @@ export class WebViewProvider {
        this.handleSubscriptionAuth(action),
      );
  
@@ -3251,7 +3251,7 @@ index 89d07420ca..cc698283fb 100644
      this.messageHandler.setAuthInteractiveHandler(
        async (providerConfig, inputs) => {
          await this.handleAuthInteractive(providerConfig, inputs);
-@@ -922,32 +923,12 @@ export class WebViewProvider {
+@@ -921,32 +922,12 @@ export class WebViewProvider {
    }
  
    /**
@@ -3287,7 +3287,7 @@ index 89d07420ca..cc698283fb 100644
    }
  
    private settleSubscriptionRuntime(error?: Error): void {
-@@ -956,10 +937,6 @@ export class WebViewProvider {
+@@ -955,10 +936,6 @@ export class WebViewProvider {
    }
  
    async startSubscriptionAction(action: 'logout' | 'upgrade'): Promise<void> {
@@ -3298,7 +3298,7 @@ index 89d07420ca..cc698283fb 100644
      if (!this.subscriptionRuntime) {
        await new Promise<void>((resolve, reject) => {
          const complete = (error?: Error) => {
-@@ -1254,7 +1231,7 @@ export class WebViewProvider {
+@@ -1253,7 +1230,7 @@ export class WebViewProvider {
          // send authState message and return without creating session
          if (connectResult.requiresAuth && !autoAuthenticate) {
            logger.log(
@@ -3307,7 +3307,7 @@ index 89d07420ca..cc698283fb 100644
            );
            this.sendMessageToWebView({
              type: 'authState',
-@@ -1263,28 +1240,8 @@ export class WebViewProvider {
+@@ -1262,28 +1239,8 @@ export class WebViewProvider {
            // Initialize empty conversation to allow browsing history
            await this.initializeEmptyConversation();
  
@@ -3338,7 +3338,7 @@ index 89d07420ca..cc698283fb 100644
            return;
          }
  
-@@ -1748,6 +1705,19 @@ export class WebViewProvider {
+@@ -1747,6 +1704,19 @@ export class WebViewProvider {
        data?: { authenticated?: boolean | null };
      };
  
@@ -3358,7 +3358,7 @@ index 89d07420ca..cc698283fb 100644
      switch (msg.type) {
        case 'authState':
          if (typeof msg.data?.authenticated === 'boolean') {
-@@ -1779,6 +1749,10 @@ export class WebViewProvider {
+@@ -1778,6 +1748,10 @@ export class WebViewProvider {
     * Sync important initialization state when the webview signals readiness.
     */
    private handleWebviewReady(): void {

@@ -1,6 +1,6 @@
 ---
 name: stuck
-description: Diagnose frozen, stuck, or slow MariaDB Shell Agent sessions on this machine. Scans for problematic processes, high CPU/memory usage, hung subprocesses, and debug logs. Use /stuck or /stuck <PID> to focus on a specific process.
+description: Diagnose stuck, frozen or slow local MariaDB Shell Agent sessions by process or PID.
 argument-hint: '[PID or symptom]'
 allowedTools:
   - run_shell_command

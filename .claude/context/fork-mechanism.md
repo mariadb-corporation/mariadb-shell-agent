@@ -30,7 +30,17 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   `outbound`, `skipped-tests`, `github`, `vscode-settings`, `notices`, `copyright`. Helpers in `lib.mjs`: `patch()` must find its anchor (skips when `alreadyDone`),
   `replaceInTracked()` (string or RegExp pairs, never touches lines containing "copyright"), `rename()`
   (moves files and maps git-listed paths; `renamedFiles()` lists the targets), `remove()`, `skipTests()`.
-  A rule whose anchor upstream removed stops the run. The script is idempotent (a second run changes
+  A rule whose anchor upstream removed stops the run. When upstream moves code, rules can miss it
+  silently instead: a `patch()` whose `alreadyDone` test passes on the re-export stub left at the
+  old path, and directory-scoped rules and scans (`replaceInTracked` dirs, the env alias scan in
+  `cli-name.mjs`) that no longer cover the new place. In the 8f9fbec530 sync the daemon moved from
+  `packages/cli/src/serve` to `packages/serve/src` (CLI commands such as `channel` and `review`
+  to `packages/serve/src/support/commands`) and the settings schema to `packages/settings`; only
+  the build (regenerated `settings.schema.json` with the defaults on), the leak scan and a
+  comparison of the generated env alias list with `main` showed it. Skip lists go stale the same
+  way: `SAMPLE_DATA` in `alibaba.mjs` still named the old paths, so the QwenLM URL rule rewrote the
+  sample PR URLs of the moved tests (56 gate failures). After such a move, grep the rules and
+  `mariadb/leak-allowlist.json` for the old paths and compare those outputs. The script is idempotent (a second run changes
   0 files): a rule must not rewrite a file another rule then changes back (a generated file carries its
   copyright header itself).
 - **Third-party notices (`notices.mjs`)**: `mariadb/THIRD-PARTY-NOTICES.txt` (committed; written by
@@ -55,7 +65,10 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   notice in their source.
 - **GitHub (`github.mjs`)**: upstream's `.github/workflows/`, `dependabot.yml` and `CODEOWNERS` are removed
   (QwenLM's runners, secrets, reviewers); `mariadb/github/**` is installed into `.github/`. Upstream's
-  `.github/scripts` and `.github/actions` stay (upstream tests read some). Workflows: `ci.yml` (PRs:
+  `.github/scripts` and `.github/actions` stay (upstream tests read some). Upstream's pre-push
+  file-size hook (`.husky/pre-push`, `scripts/pre-push.mjs` and its test, added upstream 2026-12-14)
+  is removed: it measures against the merge base, the upstream commit on a sync branch, so it blocked
+  the 8f9fbec530 sync push over our patches and longer names. Workflows: `ci.yml` (PRs:
   `sync-upstream.sh --check`, ancestry check, leak scan, `verify.mjs` per package/shard; pushes to main:
   everything but the tests) and `build.yml` (universal `.vsix` as artifact; tag `v<mariadb/VERSION>` →
   GitHub Release). `[bypass-ci]` in a PR title or newest commit message skips their jobs via the
@@ -70,7 +83,7 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
 - **Checks**: `mariadb/check-leaks.mjs [paths|.vsix]` scans source or build output for old names (also the
   former MariaDB Code names), Alibaba and QwenLM hosts, outbound identifiers; exceptions with reasons in `mariadb/leak-allowlist.json`.
   `mariadb/verify.mjs [--quick] [--package <dir>]… [--shard i/n]` runs vitest in vscode-ide-companion, web-shell, acp-bridge,
-  sdk-typescript, settings, serve, core, cli, reruns failing files one by one twice, reruns the rest on the upstream base
+  acp-protocol, sdk-typescript, settings, serve, core, cli, reruns failing files one by one twice, reruns the rest on the upstream base
   sources (`mariadb/UPSTREAM`) and reports only failures the fork causes (needs a clean tree and checks out upstream files
   mid-run, so don't edit the tree while it runs (~1 h); it `reset --hard`s at the end). The same goes
   for `sync-upstream.sh`, which checks out whole trees.

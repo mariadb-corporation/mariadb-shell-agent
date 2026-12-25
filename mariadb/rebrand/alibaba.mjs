@@ -102,10 +102,14 @@ const OFFERED_PROVIDER_IDS = [
 // rewrites to raw.githubusercontent.com); elsewhere tests assert the product's own URLs and
 // follow the source. (sandboxed-exec.test.ts asserts the sandbox image constant, so it follows
 // the source.)
+// The PR tests use QwenLM PR URLs the same way, for code that treats github.com (and www.) apart
+// from Enterprise hosts.
 const SAMPLE_DATA = [
   /^packages\/(?:cli\/src|serve\/src\/support)\/commands\/review\/(?!lib\/sandboxed-exec\.test\.).*\.test\.[cm]?[jt]sx?$/,
-  /^packages\/cli\/src\/serve\/hosted-workspace-tool-turn\.test\.ts$/,
-  /^packages\/cli\/src\/serve\/server\/(?:pr-watch-observation|session-pr-refresh)\.approvers\.test\.ts$/,
+  /^packages\/serve\/src\/hosted-workspace-tool-turn\.test\.ts$/,
+  /^packages\/core\/src\/utils\/github-prs?[.-][\w.-]*\.test\.ts$/,
+  /^packages\/serve\/src\/(?:routes\/(?:autofix-pr-session-start|workspace-github-pr-[\w.-]+)|server\/(?:autofix-post-fix-audit|(?:pr-watch-observation|session-pr-refresh)\.(?:approvers|verification)))\.test\.ts$/,
+  /^packages\/web-shell\/client\/(?:AppPrConsoleWorkspaceScope|components\/(?:dialogs\/GitDialog\.pr-cwd|MessageList\.watch-fix-check-collapse\.dom|pr-panel\/pr-link|status-actions\/pr-bar-direct-actions|watch-fix-(?:check-collapse|round-progress)))\.test\.tsx?$/,
 ];
 export function apply() {
   const readme = /^packages\/vscode-ide-companion\/README\.md$/;
@@ -156,14 +160,14 @@ export function apply() {
   );
   patch(
     'web shell provider catalog',
-    'packages/cli/src/serve/server/auth-provider-helpers.ts',
+    'packages/serve/src/server/auth-provider-helpers.ts',
     'const providers = ALL_PROVIDERS.map(buildAuthProviderDescriptor);',
     `const providers = ${offered}.map(buildAuthProviderDescriptor);`,
     isOffered,
   );
   patch(
     'web shell provider groups',
-    'packages/cli/src/serve/server/auth-provider-helpers.ts',
+    'packages/serve/src/server/auth-provider-helpers.ts',
     /\n {6}\{\n {8}id: '(?:qwencloud|alibaba)',[\s\S]*?\n {6}\},/g,
     '',
     (t) => !/id: '(?:qwencloud|alibaba)',/.test(t),
@@ -206,7 +210,7 @@ export function apply() {
   // ... nor in the daemon's clients (Web Shell, the extension): they offer it only when enabled.
   patch(
     'subscription disabled',
-    'packages/cli/src/serve/routes/subscription-auth.ts',
+    'packages/serve/src/routes/subscription-auth.ts',
     /(app\.get\('\/auth\/subscription', \(req, res\) => \{\n {4}res\.json\(\{\n {6}enabled: )!disposed,/,
     '$1false,',
     (t) => t.includes('      enabled: false,'),
@@ -248,7 +252,12 @@ export function apply() {
   // Usage statistics and self-update: off unless set to true.
   replaceInTracked(
     'telemetry default',
-    ['packages/cli/src', 'packages/core/src'],
+    [
+      'packages/cli/src',
+      'packages/core/src',
+      'packages/serve/src',
+      'packages/settings/src',
+    ],
     [[/(usageStatisticsEnabled\s*\?\?\s*)true\b/g, '$1false']],
   );
   // The RocketMQ dev broker downloads from Apache only: no Aliyun mirror first. Its 5.5.1
@@ -309,12 +318,12 @@ export function apply() {
 
   replaceInTracked(
     'auto-update default',
-    ['packages/cli/src'],
+    ['packages/cli/src', 'packages/serve/src', 'packages/settings/src'],
     [[/(general\?\.enableAutoUpdate) !== false/g, '$1 === true']],
   );
   patch(
     'settings schema defaults',
-    'packages/cli/src/config/settingsSchema.ts',
+    'packages/settings/src/config/settingsSchema.ts',
     /((?:enableAutoUpdate|usageStatisticsEnabled): \{[^}]*?default: )true/g,
     '$1false',
     (t) =>

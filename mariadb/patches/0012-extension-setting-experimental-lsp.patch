@@ -6,7 +6,7 @@ starts its daemon and ACP process without CLI options of the user's. The new
 setting qwen-code.experimentalLsp (off by default) adds the flag to both.
 
 diff --git a/packages/vscode-ide-companion/package.json b/packages/vscode-ide-companion/package.json
-index 890a643b9b..b32ae884eb 100644
+index 37aeafa7fb..5ec7c19fd5 100644
 --- a/packages/vscode-ide-companion/package.json
 +++ b/packages/vscode-ide-companion/package.json
 @@ -240,6 +240,12 @@
@@ -41,10 +41,10 @@ index 2a12623fab..83801f646f 100644
      // Retry loop for connection.connect() to handle transient spawn failures
      // (e.g., SIGTERM during the 1-second startup grace period)
 diff --git a/packages/vscode-ide-companion/src/services/qwenDaemonProcess.test.ts b/packages/vscode-ide-companion/src/services/qwenDaemonProcess.test.ts
-index 5be54a6dd4..84f78f4ed3 100644
+index cf7a610d53..a8b6c6b531 100644
 --- a/packages/vscode-ide-companion/src/services/qwenDaemonProcess.test.ts
 +++ b/packages/vscode-ide-companion/src/services/qwenDaemonProcess.test.ts
-@@ -83,6 +83,26 @@ async function settle(
+@@ -89,6 +89,26 @@ async function settle(
    await start;
  }
  
@@ -72,10 +72,10 @@ index 5be54a6dd4..84f78f4ed3 100644
    beforeEach(() => {
      vi.clearAllMocks();
 diff --git a/packages/vscode-ide-companion/src/services/qwenDaemonProcess.ts b/packages/vscode-ide-companion/src/services/qwenDaemonProcess.ts
-index 321c97f43d..2c3d053fad 100644
+index d774d59d4e..74399edee4 100644
 --- a/packages/vscode-ide-companion/src/services/qwenDaemonProcess.ts
 +++ b/packages/vscode-ide-companion/src/services/qwenDaemonProcess.ts
-@@ -47,6 +47,7 @@ export class QwenDaemonProcess {
+@@ -48,6 +48,7 @@ export class QwenDaemonProcess {
    start(
      cliEntryPath: string,
      workspaceCwd: string,
@@ -83,7 +83,7 @@ index 321c97f43d..2c3d053fad 100644
    ): Promise<QwenDaemonRuntime> {
      // A daemon is bound to one workspace at spawn. Reusing it for a different
      // root — which a multi-root window hits as soon as a second chat opens
-@@ -87,6 +88,7 @@ export class QwenDaemonProcess {
+@@ -88,6 +89,7 @@ export class QwenDaemonProcess {
            '--require-auth',
            '--allow-origin',
            '*',
@@ -92,10 +92,10 @@ index 321c97f43d..2c3d053fad 100644
          {
            cwd: workspaceCwd,
 diff --git a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
-index f70e0b5191..89d07420ca 100644
+index 16f7759795..a2ff4e1cca 100644
 --- a/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
 +++ b/packages/vscode-ide-companion/src/webview/providers/WebViewProvider.ts
-@@ -2157,6 +2157,11 @@ export class WebViewProvider {
+@@ -2169,6 +2169,11 @@ export class WebViewProvider {
              this.context.extensionMode,
            ),
            canonicalWorkspaceCwd,

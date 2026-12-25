@@ -51,9 +51,10 @@ import { mariaDbPluginSettled } from '../../services/mariadbPlugin.js';
 import { watchMariaDbDiagram } from '../../utils/mariadbContext.js';
 import { probePreAuthHostGateRejection } from './preAuthHostGateProbe.js';
 import {
-  DaemonFetchBridge,
-  shouldBridgeDaemon,
-} from '../../services/daemonFetchBridge.js';
+  DAEMON_PROXY_BASE_URL,
+  DAEMON_PROXY_TRANSPORT,
+} from '../daemonProxyProtocol.js';
+import { WebviewDaemonProxy } from './webviewDaemonProxy.js';
 
 /** Threshold (ms) before a completed task triggers a notification. */
 const LONG_TASK_THRESHOLD_MS = 20_000;
@@ -170,11 +171,7 @@ export class WebViewProvider {
   private agentInitialized = false; // Track if agent has been initialized
   private isSyncingToVSCode = false; // Guard to prevent config change loop
   private readonly webShellPermissionOwners = new Map<vscode.Webview, string>();
-  // Browser-based hosts: the webview reaches the daemon through this bridge.
-  private bridgedDaemonBaseUrl: string | undefined;
-  private readonly daemonFetchBridge = new DaemonFetchBridge(
-    () => this.bridgedDaemonBaseUrl,
-  );
+  private readonly daemonProxy = new WebviewDaemonProxy();
   // Track current ACP mode id to influence permission/diff behavior
   private currentModeId: ApprovalModeValue | null = null;
   private authState: boolean | null = null;
@@ -224,6 +221,7 @@ export class WebViewProvider {
           this.webShellPermissionOwners.delete(webview);
         }
       }
+      this.daemonProxy.unbindExcept(this.attachedWebview);
       this.subscriptionAuth?.abort();
       this.subscriptionRuntime = undefined;
       this.settleSubscriptionRuntime(
@@ -744,6 +742,7 @@ export class WebViewProvider {
         new Error('MariaDB Shell Agent view closed.'),
       );
       this.webShellPermissionOwners.delete(webview);
+      this.daemonProxy.unbind(webview);
       this.attachedWebview = null;
       // Disconnect the ACP agent process to prevent orphan processes
       this.agentManager.disconnect();
@@ -1866,42 +1865,54 @@ export class WebViewProvider {
   }
 
   /**
-   * Translate the daemon URL into one the webview can actually reach.
+   * Resolve how the webview should reach the workspace daemon.
    *
    * The daemon binds the loopback of the machine hosting this extension
-   * process. In a remote window (SSH, Dev Container, WSL) that machine is not
-   * the one rendering the webview, so the raw address points the shell at the
-   * client's own loopback and every request fails with a connection refusal.
-   * `asExternalUri` asks VS Code to forward the port and returns the address
-   * on the client side. A local window needs no translation, and the result is
-   * never cached: a restarted extension host forwards to a fresh port.
+   * process. In a local desktop window the webview shares that loopback and
+   * connects directly. In a remote desktop window (SSH, Dev Container, WSL)
+   * `asExternalUri` forwards the port onto the client's loopback; the result
+   * is never cached so a restarted extension host forwards to a fresh port.
    *
-   * Only the webview-facing payload goes through this: the extension host is
-   * co-located with the daemon and must keep the loopback URL, which is also
-   * all `validateDaemonBaseUrl()` accepts.
+   * In browser-based VS Code (code-server, openvscode-server, Codespaces web)
+   * — or whenever `asExternalUri` does not resolve to a CSP-compatible
+   * loopback URL (e.g. a relay origin, a relative proxy path, or a bracketed
+   * IPv6 literal) — traffic is proxied through this extension host over
+   * `postMessage`. That keeps the daemon loopback-only, leaves the webview CSP
+   * unchanged, and ensures the daemon bearer token never leaves the host.
    */
-  private async resolveWebviewDaemonBaseUrl(baseUrl: string): Promise<string> {
-    if (!vscode.env.remoteName) return baseUrl;
-    const externalUri = await vscode.env.asExternalUri(
-      vscode.Uri.parse(baseUrl),
+  private async resolveWebviewDaemonConnection(
+    baseUrl: string,
+  ): Promise<
+    | { mode: 'direct'; baseUrl: string }
+    | { mode: 'host-proxy'; baseUrl: string }
+  > {
+    if (
+      vscode.UIKind !== undefined &&
+      vscode.env.uiKind === vscode.UIKind.Web
+    ) {
+      return { mode: 'host-proxy', baseUrl: DAEMON_PROXY_BASE_URL };
+    }
+    if (!vscode.env.remoteName) {
+      return { mode: 'direct', baseUrl };
+    }
+    let externalUrl = '';
+    try {
+      const externalUri = await vscode.env.asExternalUri(
+        vscode.Uri.parse(baseUrl),
+      );
+      externalUrl = externalUri.toString();
+      const hostname = new URL(externalUrl).hostname;
+      if (!hostname.startsWith('[') && isLoopbackHostname(hostname)) {
+        return { mode: 'direct', baseUrl: externalUrl };
+      }
+    } catch {
+      // Fall through to host-proxy when asExternalUri rejects or returns a
+      // non-absolute URI (such as code-server's relative `./proxy/{{port}}`).
+    }
+    logger.log(
+      `[WebViewProvider] Routing webview daemon traffic through extension host proxy (asExternalUri=${JSON.stringify(externalUrl)})`,
     );
-    const externalUrl = externalUri.toString();
-    const hostname = new URL(externalUrl).hostname;
-    if (hostname.startsWith('[')) {
-      throw new Error(
-        `MariaDB Shell Agent cannot reach its daemon from this window: VS Code resolved it to "${externalUrl}", but the webview cannot connect to an IPv6 literal under its content security policy.`,
-      );
-    }
-    // This URL shares its payload with the daemon's bearer token. A
-    // browser-based remote resolves to a relay origin rather than a forwarded
-    // loopback one, and the webview CSP would then be the only thing keeping
-    // that token away from a third-party host — so refuse here instead.
-    if (!isLoopbackHostname(hostname)) {
-      throw new Error(
-        `MariaDB Shell Agent cannot reach its daemon from this window: VS Code resolved it to "${externalUrl}", which is not a forwarded loopback address.`,
-      );
-    }
-    return externalUrl;
+    return { mode: 'host-proxy', baseUrl: DAEMON_PROXY_BASE_URL };
   }
 
   /**
@@ -1917,7 +1928,7 @@ export class WebViewProvider {
     message: { type: string; data?: unknown },
     webview: vscode.Webview,
   ): Promise<boolean> {
-    if (this.daemonFetchBridge.handle(message, webview)) {
+    if (this.daemonProxy.handleMessage(message, webview)) {
       return true;
     }
     if (message.type === 'auth') this.sidebarSubscription?.controller.abort();
@@ -2108,6 +2119,7 @@ export class WebViewProvider {
     }
     if (message.type === 'webShellReady') {
       this.webShellPermissionOwners.delete(webview);
+      this.daemonProxy.unbind(webview);
       const workspaceCwd =
         (vscode.window.activeTextEditor
           ? vscode.workspace.getWorkspaceFolder(
@@ -2221,13 +2233,9 @@ export class WebViewProvider {
         const restoredSessionId = this.isViewHost
           ? viewSessionId
           : serializedSessionId;
-        // In a browser-based host the webview cannot reach this machine's
-        // loopback; it sends daemon requests through the extension host.
-        const daemonBridge = shouldBridgeDaemon();
-        this.bridgedDaemonBaseUrl = daemonBridge ? runtime.baseUrl : undefined;
-        const webviewBaseUrl = daemonBridge
-          ? runtime.baseUrl
-          : await this.resolveWebviewDaemonBaseUrl(runtime.baseUrl);
+        const webviewConnection = await this.resolveWebviewDaemonConnection(
+          runtime.baseUrl,
+        );
         // A remote window whose client-side forwarded port differs from the
         // daemon's bound port gets a pre-auth 403 from the Host gate on every
         // daemon call — bootstrapping would hand the shell a baseUrl whose
@@ -2237,11 +2245,11 @@ export class WebViewProvider {
         // browser can never read the 403; the extension host can, and the
         // probe never rejects.
         if (
-          !daemonBridge &&
+          webviewConnection.mode === 'direct' &&
           vscode.env.remoteName &&
           (await probePreAuthHostGateRejection(
             runtime.baseUrl,
-            new URL(webviewBaseUrl).host,
+            new URL(webviewConnection.baseUrl).host,
           ))
         ) {
           this.settleSubscriptionRuntime(
@@ -2264,12 +2272,22 @@ export class WebViewProvider {
           sessionId: restoredSessionId,
         };
         this.settleSubscriptionRuntime();
+        const isHostProxy = webviewConnection.mode === 'host-proxy';
+        if (isHostProxy) {
+          this.daemonProxy.bind(webview, {
+            baseUrl: runtime.baseUrl,
+            token: runtime.token,
+          });
+        }
+        const { token: runtimeToken, ...publicRuntime } = runtime;
         await webview.postMessage({
           type: 'webShellBootstrap',
           data: {
-            ...runtime,
-            baseUrl: webviewBaseUrl,
-            daemonBridge,
+            ...publicRuntime,
+            ...(isHostProxy
+              ? { daemonTransport: DAEMON_PROXY_TRANSPORT }
+              : { token: runtimeToken }),
+            baseUrl: webviewConnection.baseUrl,
             clientId: this.daemonClientId,
             subscriptionEnabled: true,
             workspaceCwd: canonicalWorkspaceCwd,
@@ -2294,6 +2312,7 @@ export class WebViewProvider {
         // subscription: a single overwritable slot only ever reached the
         // last webview that bootstrapped.
         const postDaemonFailure = (message: string) => {
+          this.daemonProxy.unbind(webview);
           this.subscriptionAuth?.abort();
           this.subscriptionRuntime = undefined;
           this.settleSubscriptionRuntime(new Error(message));
@@ -2975,12 +2994,12 @@ export class WebViewProvider {
    * Dispose the WebView provider and clean up resources
    */
   dispose(): void {
+    this.daemonProxy.unbindAll();
     this.subscriptionAuth?.abort();
     this.subscriptionRuntime = undefined;
     this.settleSubscriptionRuntime(
       new Error('MariaDB Shell Agent view closed.'),
     );
-    this.daemonFetchBridge.dispose();
     if (WebViewProvider.lastContextMenuProvider === this) {
       WebViewProvider.lastContextMenuProvider = null;
     }

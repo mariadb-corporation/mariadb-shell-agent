@@ -120,7 +120,7 @@ final class AgentSessionCommands {
                     "The Session does not accept new Turns.");
         }
         JdbcSessionWorktreeStore.requireReady(worktreeFiles, jdbc, tenantId, sessionId);
-        ManagedConfigStore.requireOpen(jdbc, tenantId, sessionId);
+        sessionPolicies.requireConfigurationOpenForTurn(tenantId, sessionId);
         if (sessionPolicies.hasActiveTurn(tenantId, sessionId)) {
             throw new ManagedAgentException(409, "turn_active",
                     "The Session already has an active Turn.");
@@ -200,6 +200,10 @@ final class AgentSessionCommands {
                     AgentStateStore.HARNESS_ACTION_PARKED, now, tenantId, sessionId, turnId);
             commandEffect = updated == 1;
             if (commandEffect) {
+                if (AgentStateStore.HARNESS_ACTION_PARKED.equals(turn.errorCode())) {
+                    AgentActionParking.recordCancelUnpark(storeRows.actionParkingMetrics(),
+                            tenantId, sessionId, turnId, Math.max(0L, now - turn.updatedAt()), now);
+                }
                 eventJournal.appendEvent(tenantId, sessionId, turnId,
                         "turn.cancel.requested", Map.of("turnId", turnId),
                         false, null, now);
@@ -664,9 +668,9 @@ final class AgentSessionCommands {
         jdbc.update("INSERT INTO ma_turn (tenant_id, session_id,"
                         + " turn_id, prompt_id, input_json, payload_digest,"
                         + " status, gmt_create, gmt_modified, traceparent, tracestate,"
-                        + " model_id, model_revision, approval_mode, approval_revision, is_plan_enabled, permission_rules_json) SELECT"
+                        + " model_id, model_revision, reasoning_effort, approval_mode, approval_revision, is_plan_enabled, permission_rules_json) SELECT"
                         + " ?, ?, ?, ?, ?, ?, 'ACCEPTED', ?, ?, ?, ?, model_id,"
-                        + " CASE WHEN model_id IS NULL THEN NULL ELSE model_revision END,"
+                        + " CASE WHEN model_id IS NULL THEN NULL ELSE model_revision END, CASE WHEN model_id IS NULL THEN NULL ELSE reasoning_effort END,"
                         + AgentTurnProjectionGuard.SESSION_GUARD
                         + " THEN COALESCE(selected_approval_mode, approval_mode) ELSE NULL END,"
                         + AgentTurnProjectionGuard.SESSION_GUARD

@@ -66,8 +66,36 @@ const SKIPPED = [
       ],
       // Two concurrent prepares: one settings read can miss the test's mock and see no
       // enableAutoUpdate, which upstream treats as on.
-      'packages/cli/src/serve/routes/daemon-update.test.ts': [
+      'packages/serve/src/routes/daemon-update.test.ts': [
         'stages one download without activation and retains readiness across app replacement',
+      ],
+      // The managed gateway and the managed daemon start leave enableAutoUpdate unset.
+      'packages/serve/src/managed-local-gateway.update.test.ts': [
+        'exposes /daemon/update*, enforces auth and body validation, preserves HMAC proxy, and triggers restartForUpdate',
+        'keeps a staged update owned by an in-flight restart when the gateway closes',
+        'cleans up a staged unactivated update and releases version lease on ordinary close',
+        'surfaces manualOnlyInstructions when configured (e.g. colocated bundle)',
+      ],
+      'packages/serve/src/routes/daemon-update.managed-local.test.ts': [
+        'returns manualOnlyInstructions without staging standalone or npm overwrites',
+        'isolates gateway-scoped controllers so closing one does not poison the next',
+      ],
+      'packages/serve/src/support/commands/daemon-managed-update-env.test.ts': [
+        'keeps one-click updates available for --managed-only daemon start',
+        'keeps one-click updates available for dual-track --managed daemon start',
+      ],
+      // Follows the next page only on QwenLM's GitHub API host.
+      'packages/cli/src/ui/utils/update-check-aot-feed.test.ts': [
+        'selects the highest revision across eligible pages',
+      ],
+    },
+  },
+  {
+    reason:
+      'The managed runtime has no QwenLM download mirror (alibaba.mjs): the second mirror is not on github.com.',
+    tests: {
+      'packages/serve/src/managed-local-download.test.ts': [
+        'classifies mid-body HTTP disconnects as network errors (both unpinned and pinned) and tries the second mirror',
       ],
     },
   },
@@ -79,7 +107,7 @@ const SKIPPED = [
       // entries.
       'packages/cli/src/ui/auth/AuthDialog.test.tsx': '*',
       'packages/cli/src/ui/opentui/dialogs-auth.test.tsx': '*',
-      'packages/cli/src/serve/server/auth-provider-helpers.test.ts': [
+      'packages/serve/src/server/auth-provider-helpers.test.ts': [
         'lists QwenCloud first and pins every group membership',
       ],
       // The provider menu they pin starts with QwenCloud.
@@ -110,7 +138,7 @@ const SKIPPED = [
         'windows the provider sub-menu from the region, so Enter only opens a painted provider',
       ],
       // Its core mock registers only DeepSeek.
-      'packages/cli/src/acp-integration/acpAgent.test.ts': [
+      'packages/cli/src/acp-integration/acp-agent-providers.test.ts': [
         'qwen/providers extension methods list and connect model providers',
         'qwen/providers/list exposes API prefill for %s',
         'qwen/providers/list includes existing provider settings',
@@ -170,7 +198,7 @@ const SKIPPED = [
     reason:
       'The daemon reports the Qwen subscription as disabled (alibaba.mjs): its hosts (qwen.ai) do not resolve here.',
     tests: {
-      'packages/cli/src/serve/routes/subscription-auth.test.ts': [
+      'packages/serve/src/routes/subscription-auth.test.ts': [
         'reports account login independently of the subscription capability',
         'enables login when DEV=%s',
         'enables login without OAuth environment configuration',
