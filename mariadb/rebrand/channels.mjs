@@ -14,7 +14,7 @@
  * packages/channels/qqbot itself stays, untouched and unbundled, so upstream's workspace lists and
  * tests keep working.
  */
-import { patch, patchJson, remove } from './lib.mjs';
+import { patch, patchJson, remove, skipTests } from './lib.mjs';
 
 const RULE = 'channels';
 const QQBOT = '@qwen-code/channel-qqbot';
@@ -48,6 +48,44 @@ export function apply() {
     'packages/serve/src/support/commands/channel/channel-registry-builtins.test.ts',
   ])
     patch(RULE, file, /^      'qq',\n/gm, '', (s) => !s.includes("'qq',"));
+
+  // The managed (daemon-run) channel path imports the QQ adapter directly.
+  const managed = 'packages/serve/src/support/commands/channel/managed.ts';
+  patch(
+    RULE,
+    managed,
+    /^import \{\n  ManagedQqAdapter,\n  createManagedQqDeps,\n  qqSettings,\n\} from '@qwen-code\/channel-qqbot';\n/m,
+    '',
+    (s) => !s.includes(QQBOT),
+  );
+  patch(
+    RULE,
+    managed,
+    /^const managedQqSpec: ManagedChannelCommandSpec = \{\n[\s\S]*?\n\};\n\n/m,
+    '',
+    (s) => !s.includes('const managedQqSpec'),
+  );
+  patch(
+    RULE,
+    managed,
+    /^  managedQqSpec,\n/m,
+    '',
+    (s) => !s.includes('managedQqSpec'),
+  );
+  patch(
+    RULE,
+    'packages/serve/src/support/commands/channel/managed.test.ts',
+    'feishu, weixin, qq, gitlab',
+    'feishu, weixin, gitlab',
+    (s) => s.includes('feishu, weixin, gitlab'),
+  );
+  skipTests(
+    RULE,
+    'packages/serve/src/support/commands/channel/managed.test.ts',
+    [
+      'dispatches qq channels with pre-resolved settings passed once to deps and adapter',
+    ],
+  );
 
   remove(RULE, 'docs/users/features/channels/qqbot.md');
   patch(
