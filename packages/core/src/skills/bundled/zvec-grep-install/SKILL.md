@@ -48,7 +48,7 @@ If the user asks how to install zg, explain the commands without running them.
 5. Connect zg to MariaDB Shell Agent:
 
    ```bash
-   zg install --target qwen --yes
+   zg install --target mariadb-shell-agent --yes
    ```
 
 6. Tell the user to start a new MariaDB Shell Agent session, then stop.
