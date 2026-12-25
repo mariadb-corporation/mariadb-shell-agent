@@ -248,7 +248,12 @@ export function apply() {
   // Usage statistics and self-update: off unless set to true.
   replaceInTracked(
     'telemetry default',
-    ['packages/cli/src', 'packages/core/src'],
+    [
+      'packages/cli/src',
+      'packages/core/src',
+      'packages/serve/src',
+      'packages/settings/src',
+    ],
     [[/(usageStatisticsEnabled\s*\?\?\s*)true\b/g, '$1false']],
   );
   // The RocketMQ dev broker downloads from Apache only: no Aliyun mirror first. Its 5.5.1
@@ -309,12 +314,12 @@ export function apply() {
 
   replaceInTracked(
     'auto-update default',
-    ['packages/cli/src'],
+    ['packages/cli/src', 'packages/serve/src', 'packages/settings/src'],
     [[/(general\?\.enableAutoUpdate) !== false/g, '$1 === true']],
   );
   patch(
     'settings schema defaults',
-    'packages/cli/src/config/settingsSchema.ts',
+    'packages/settings/src/config/settingsSchema.ts',
     /((?:enableAutoUpdate|usageStatisticsEnabled): \{[^}]*?default: )true/g,
     '$1false',
     (t) =>

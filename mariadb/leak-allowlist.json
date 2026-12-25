@@ -93,6 +93,11 @@
     "reason": "Sample data in the PR-watch approver tests: a GitHub PR URL checked against the github.com host, for any repository."
   },
   {
+    "check": "qwenlm-url",
+    "file": "^packages/(?:core/src/utils/github-pr-(?:actions|decision|merge)|web-shell/client/components/status-actions/pr-bar-direct-actions)\\.test\\.ts$",
+    "reason": "Sample data in the PR action tests: a www.github.com PR URL that folds to github.com, for any repository."
+  },
+  {
     "check": "alibaba-host",
     "file": "nodemailer",
     "text": "aliyun",
