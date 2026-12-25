@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2026 Qwen Team
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -18,11 +19,6 @@ import {
   ManagedGitlabAdapter,
   createManagedGitlabDeps,
 } from '@qwen-code/channel-gitlab';
-import {
-  ManagedQqAdapter,
-  createManagedQqDeps,
-  qqSettings,
-} from '@qwen-code/channel-qqbot';
 import {
   ManagedTelegramAdapter,
   createManagedTelegramDeps,
@@ -99,26 +95,6 @@ const managedWeixinSpec: ManagedChannelCommandSpec = {
         token: resolved.token,
         ...(proxy ? { fetchImpl: createScopedProxyFetch(proxy) } : {}),
       }),
-    });
-  },
-};
-
-const managedQqSpec: ManagedChannelCommandSpec = {
-  command: 'managed-qq <name>',
-  adapterType: 'qq',
-  label: 'QQ',
-  nameDescribe: 'The configured QQ channel to run on the managed path',
-  cwdDescribe:
-    'Local workspace for channel config resolution and managed state scoping',
-  createAdapter: (channel, controlPlane) => {
-    const resolved = qqSettings(channel.config, channel.name);
-    return new ManagedQqAdapter({
-      name: channel.name,
-      cwd: channel.config.cwd,
-      config: channel.config,
-      settings: resolved,
-      controlPlane,
-      deps: createManagedQqDeps({ settings: resolved }),
     });
   },
 };
@@ -214,7 +190,6 @@ const specs: readonly ManagedChannelCommandSpec[] = [
   managedWecomSpec,
   managedFeishuSpec,
   managedWeixinSpec,
-  managedQqSpec,
   managedGitlabSpec,
   managedDwsSpec,
   managedTelegramSpec,
