@@ -24,7 +24,12 @@ describe('openaiProvider', () => {
       protocol: AuthType.USE_OPENAI_RESPONSES,
       baseUrl: 'https://api.openai.com',
       envKey: 'OPENAI_API_KEY',
-      models: [{ id: 'gpt-6.1-sol' }],
+      models: [
+        { id: 'gpt-6.3-astra' },
+        { id: 'gpt-6.2-sol' },
+        { id: 'gpt-6.1-terra' },
+        { id: 'gpt-6-luna' },
+      ],
       modelsEditable: true,
       uiGroup: 'third-party',
     });
@@ -52,7 +57,7 @@ describe('openaiProvider', () => {
     const plan = buildInstallPlan(openaiProvider, {
       baseUrl: 'https://api.openai.com',
       apiKey: 'sk',
-      modelIds: ['gpt-6.1-sol'],
+      modelIds: ['gpt-6.3-astra'],
     });
     const owns = plan.modelProviders?.[0]?.ownsModel;
     expect(
@@ -71,18 +76,18 @@ describe('openaiProvider', () => {
     const plan = buildInstallPlan(openaiProvider, {
       baseUrl: 'https://api.openai.com',
       apiKey: 'sk-openai',
-      modelIds: ['gpt-6.1-sol', 'gpt-5.2-codex'],
+      modelIds: ['gpt-6.3-astra', 'gpt-5.2-codex'],
     });
 
     expect(plan.authType).toBe(AuthType.USE_OPENAI_RESPONSES);
     expect(plan.modelProviders?.[0]?.authType).toBe(AuthType.USE_OPENAI);
     expect(plan.env).toEqual({ OPENAI_API_KEY: 'sk-openai' });
-    expect(plan.modelSelection).toMatchObject({ modelId: 'gpt-6.1-sol' });
+    expect(plan.modelSelection).toMatchObject({ modelId: 'gpt-6.3-astra' });
     const models = plan.modelProviders?.[0]?.models;
     expect(models).toHaveLength(2);
     expect(models?.[0]).toMatchObject({
-      id: 'gpt-6.1-sol',
-      name: '[OpenAI] gpt-6.1-sol',
+      id: 'gpt-6.3-astra',
+      name: '[OpenAI] gpt-6.3-astra',
       baseUrl: 'https://api.openai.com',
       envKey: 'OPENAI_API_KEY',
       wireApi: 'responses',

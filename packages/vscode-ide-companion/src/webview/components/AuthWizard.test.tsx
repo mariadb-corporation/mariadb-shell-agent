@@ -24,7 +24,7 @@ const OPENAI: AuthWizardProvider = {
   wireApiProtocols: [],
   baseUrl: { kind: 'fixed' },
   apiKeyPlaceholder: 'sk-...',
-  models: ['gpt-6.1-sol'],
+  models: ['gpt-6.3-astra', 'gpt-6.2-sol'],
   advancedConfig: false,
 };
 
@@ -210,13 +210,15 @@ describe('AuthWizard', () => {
     await type(container, 'sk-openai');
     await pressEnter(container);
     // The models step starts from the preset's defaults.
-    expect(container.querySelector('input')?.value).toBe('gpt-6.1-sol');
+    expect(container.querySelector('input')?.value).toBe(
+      'gpt-6.3-astra,gpt-6.2-sol',
+    );
     await clickButton(container, 'Connect');
 
     expect(onSubmit).toHaveBeenCalledWith({
       providerId: 'openai',
       apiKey: 'sk-openai',
-      models: 'gpt-6.1-sol',
+      models: 'gpt-6.3-astra,gpt-6.2-sol',
     });
   });
 

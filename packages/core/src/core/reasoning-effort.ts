@@ -143,6 +143,8 @@ export function getGptReasoningCapabilities(model: string | undefined):
     // effort `none`, so thinking can be switched off.
     case 'gpt-6-astra':
     case 'gpt-6.1-sol':
+    case 'gpt-6.2-sol':
+    case 'gpt-6.3-astra':
       return {
         efforts: REASONING_EFFORT_TIERS,
         defaultEffort: 'medium',

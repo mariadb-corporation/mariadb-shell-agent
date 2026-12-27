@@ -104,7 +104,7 @@ describe('AuthMessageHandler', () => {
       expect(openai).toMatchObject({
         baseUrl: { kind: 'fixed' },
         wireApiProtocols: [],
-        models: ['gpt-6.1-sol'],
+        models: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'],
         advancedConfig: false,
       });
       expect(openai?.protocols).toBeUndefined();
@@ -184,7 +184,7 @@ describe('AuthMessageHandler', () => {
       const { submit, types } = await submitAnswers({
         providerId: 'openai',
         apiKey: '  sk-openai  ',
-        models: 'gpt-6.1-sol, gpt-5.5',
+        models: 'gpt-6.3-astra, gpt-6.2-sol',
       });
 
       expect(submit).toHaveBeenCalledWith(
@@ -194,7 +194,7 @@ describe('AuthMessageHandler', () => {
           baseUrl: 'https://api.openai.com',
           // Trimmed, as the CLI does.
           apiKey: 'sk-openai',
-          modelIds: ['gpt-6.1-sol', 'gpt-5.5'],
+          modelIds: ['gpt-6.3-astra', 'gpt-6.2-sol'],
         }),
       );
       expect(types).toEqual(['authWizardDone']);
