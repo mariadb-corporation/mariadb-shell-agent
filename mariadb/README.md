@@ -153,6 +153,9 @@ explanation on top) and commit the new patch.
   the active file's. The extension's exports (`msm.getContext()`, `msm.onDidChangeContext`,
   version 1) are read only once it is active, never activating it; until then they are looked up
   every two seconds. A missing or older MariaDB extension adds nothing
+- `0021-skill-blank-params.patch`: the Skill tool ignores a blank `skill` or `query`, and a call
+  that names a skill invokes it even with a `query` next to it. Some models (GPT-6) send every
+  parameter, with empty strings for the unused ones, and every such Skill call failed
 
 These are good candidates for upstream pull requests, which would retire the patches.
 

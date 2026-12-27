@@ -1,0 +1,139 @@
+Skill tool: a call that names a skill invokes it, whatever else is filled in
+
+Some models send every property of a tool's schema and fill the ones they
+don't use with empty strings, e.g. { skill: "x", args: "", query: "" }. The
+Skill tool took any `query` as query mode, so such a call failed with
+'Parameter "query" must be a non-empty string', and the model's retry with
+`query: "select:x"` next to `skill` failed with "not both": no skill was
+ever loaded.
+
+normalizeSkillParams() now drops a blank `skill` or `query`, and drops
+`query` whenever `skill` is given, so naming a skill invokes it. Validation,
+createInvocation and toAutoClassifierInput all read the normalized
+parameters; the "not both" error is gone, since it can no longer occur. A
+call with only a blank `query` reports the missing skill name.
+
+diff --git a/packages/core/src/tools/skill.query.test.ts b/packages/core/src/tools/skill.query.test.ts
+index ef2b2e890e..89127e9404 100644
+--- a/packages/core/src/tools/skill.query.test.ts
++++ b/packages/core/src/tools/skill.query.test.ts
+@@ -124,7 +124,7 @@ describe('SkillTool query mode', () => {
+   const lists = (skills: SkillConfig[]) =>
+     vi.mocked(mockSkillManager.listSkills).mockResolvedValue(skills);
+ 
+-  it('validates query and rejects empty or mixed with skill/args', () => {
++  it('validates query and rejects an empty call or args with query', () => {
+     expect(skillTool.validateToolParams({})).toContain(
+       'Parameter "skill" must be a non-empty string.',
+     );
+@@ -132,16 +132,33 @@ describe('SkillTool query mode', () => {
+       skillTool.validateToolParams({ query: 'select:code-review' }),
+     ).toBeNull();
+     expect(skillTool.validateToolParams({ query: '' })).toBe(
+-      'Parameter "query" must be a non-empty string.',
++      'Parameter "skill" must be a non-empty string.',
+     );
+-    expect(
+-      skillTool.validateToolParams({ query: 'x', skill: 'code-review' }),
+-    ).toContain('not both');
+     expect(skillTool.validateToolParams({ query: 'x', args: 'a' })).toContain(
+       'only valid with "skill"',
+     );
+   });
+ 
++  it('invokes the named skill when a model fills in every parameter', () => {
++    // Calls as a model that sends every schema property makes them.
++    for (const query of ['', ' ', 'select:code-review']) {
++      const params = { skill: 'code-review', args: '', query };
++      expect(skillTool.validateToolParams(params)).toBeNull();
++      expect(inv(params).getDescription()).toContain('code-review');
++      expect(inv(params).getDescription()).not.toContain('Query skills');
++      expect(skillTool.toAutoClassifierInput(params)).toEqual({
++        skill: 'code-review',
++        args: '',
++      });
++    }
++    expect(
++      skillTool.validateToolParams({ skill: ' ', args: '', query: 'select:*' }),
++    ).toBeNull();
++    expect(
++      inv({ skill: '', args: '', query: 'select:*' }).getDescription(),
++    ).toContain('Query skills');
++  });
++
+   it('returns full descriptions for matched skills without loading a body', async () => {
+     const text = await execText({ query: 'select:code-review' });
+     expect(text).toContain('<available_skills>');
+diff --git a/packages/core/src/tools/skill.ts b/packages/core/src/tools/skill.ts
+index cad269a253..3752343205 100644
+--- a/packages/core/src/tools/skill.ts
++++ b/packages/core/src/tools/skill.ts
+@@ -36,6 +36,24 @@ export interface SkillParams {
+   query?: string;
+ }
+ 
++/**
++ * Drops parameters a model filled in without meaning them: some models send
++ * every property of the schema, with empty strings for the unused ones
++ * (`{ skill: "x", args: "", query: "" }`). A blank `query` or `skill` counts
++ * as not given, and a call that names a skill invokes it, so a `query` next
++ * to it is ignored.
++ */
++export function normalizeSkillParams(params: SkillParams): SkillParams {
++  const isBlank = (value: unknown) =>
++    typeof value === 'string' && value.trim() === '';
++  const normalized = { ...params };
++  if (isBlank(normalized.skill)) delete normalized.skill;
++  if (isBlank(normalized.query) || normalized.skill !== undefined) {
++    delete normalized.query;
++  }
++  return normalized;
++}
++
+ // Re-export for backward compatibility
+ export { buildSkillLlmContent } from './skill-utils.js';
+ import {
+@@ -378,17 +396,15 @@ export class SkillTool extends BaseDeclarativeTool<SkillParams, ToolResult> {
+     }
+   }
+ 
+-  override validateToolParams(params: SkillParams): string | null {
+-    // Query mode: read-only description discovery, mutually exclusive with
+-    // invocation. No membership check — the search itself filters to the same
++  override validateToolParams(rawParams: SkillParams): string | null {
++    const params = normalizeSkillParams(rawParams);
++    // Query mode: read-only description discovery; a call that names a skill
++    // invokes it instead (normalizeSkillParams). No membership check — the search itself filters to the same
+     // available set the listing renders.
+     if (params.query !== undefined) {
+       if (typeof params.query !== 'string' || params.query.trim() === '') {
+         return 'Parameter "query" must be a non-empty string.';
+       }
+-      if (params.skill !== undefined) {
+-        return 'Provide either "skill" (to invoke) or "query" (to read descriptions), not both.';
+-      }
+       if (params.args !== undefined && params.args !== '') {
+         return 'Parameter "args" is only valid with "skill", not "query".';
+       }
+@@ -544,7 +560,8 @@ export class SkillTool extends BaseDeclarativeTool<SkillParams, ToolResult> {
+     return commands.filter((cmd) => !shadowedNames.has(cmd.name));
+   }
+ 
+-  protected createInvocation(params: SkillParams) {
++  protected createInvocation(rawParams: SkillParams) {
++    const params = normalizeSkillParams(rawParams);
+     if (params.query !== undefined) {
+       return new SkillQueryInvocation(this.config, this.skillManager, params);
+     }
+@@ -595,7 +612,10 @@ export class SkillTool extends BaseDeclarativeTool<SkillParams, ToolResult> {
+     );
+   }
+ 
+-  override toAutoClassifierInput(params: SkillParams): Record<string, unknown> {
++  override toAutoClassifierInput(
++    rawParams: SkillParams,
++  ): Record<string, unknown> {
++    const params = normalizeSkillParams(rawParams);
+     if (params.query !== undefined) {
+       return { query: params.query };
+     }
