@@ -119,3 +119,8 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
     of slash commands (the line would hide the `/`) and of submissions already carrying an
     `msm-diagram` annotation (resend after a failed send). Sent only while `visible` (the tab its
     group shows, so it stays while the user types into the chat opened as an editor beside it).
+  - `0021` Skill tool: `normalizeSkillParams()` drops a blank `skill`/`query` and drops `query`
+    when `skill` is given (a call naming a skill invokes it); validation, `createInvocation` and
+    `toAutoClassifierInput` read the normalized parameters, and upstream's "not both" error is gone.
+    Models that send every schema property (GPT-6 over the Responses API: `args: ""`, `query: ""`)
+    otherwise never loaded a skill.
