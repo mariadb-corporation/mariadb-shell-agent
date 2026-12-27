@@ -20,8 +20,9 @@ reloads.
 The wizard offers OpenRouter, Requesty, OpenAI API Key, Grok (xAI) API Key
 and Custom Provider, in that order. OpenAI API Key is a new core preset
 (id `openai`, listed after Requesty): OPENAI_API_KEY for OpenAI's Responses
-API at https://api.openai.com, with gpt-6.1-sol as the editable default
-model. Its installs own only models named
+API at https://api.openai.com, suggesting OpenAI's current models
+(gpt-6.3-astra, the flagship and selected model, gpt-6.2-sol, gpt-6.1-terra
+and gpt-6-luna) as an editable list. Its installs own only models named
 "[OpenAI] …", so models configured by hand with OPENAI_API_KEY stay.
 
 The welcome page title uses the Web Shell welcome screen's size (32px) and
@@ -37,10 +38,10 @@ daemon for the subscription config; the subscription's other code stays.
 
 diff --git a/packages/core/src/providers/__tests__/presets/openai.test.ts b/packages/core/src/providers/__tests__/presets/openai.test.ts
 new file mode 100644
-index 0000000000..bfaafbaccc
+index 0000000000..610d3be088
 --- /dev/null
 +++ b/packages/core/src/providers/__tests__/presets/openai.test.ts
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,96 @@
 +/**
 + * @license
 + * Copyright (c) 2026, MariaDB plc.
@@ -67,7 +68,12 @@ index 0000000000..bfaafbaccc
 +      protocol: AuthType.USE_OPENAI_RESPONSES,
 +      baseUrl: 'https://api.openai.com',
 +      envKey: 'OPENAI_API_KEY',
-+      models: [{ id: 'gpt-6.1-sol' }],
++      models: [
++        { id: 'gpt-6.3-astra' },
++        { id: 'gpt-6.2-sol' },
++        { id: 'gpt-6.1-terra' },
++        { id: 'gpt-6-luna' },
++      ],
 +      modelsEditable: true,
 +      uiGroup: 'third-party',
 +    });
@@ -95,7 +101,7 @@ index 0000000000..bfaafbaccc
 +    const plan = buildInstallPlan(openaiProvider, {
 +      baseUrl: 'https://api.openai.com',
 +      apiKey: 'sk',
-+      modelIds: ['gpt-6.1-sol'],
++      modelIds: ['gpt-6.3-astra'],
 +    });
 +    const owns = plan.modelProviders?.[0]?.ownsModel;
 +    expect(
@@ -114,18 +120,18 @@ index 0000000000..bfaafbaccc
 +    const plan = buildInstallPlan(openaiProvider, {
 +      baseUrl: 'https://api.openai.com',
 +      apiKey: 'sk-openai',
-+      modelIds: ['gpt-6.1-sol', 'gpt-5.2-codex'],
++      modelIds: ['gpt-6.3-astra', 'gpt-5.2-codex'],
 +    });
 +
 +    expect(plan.authType).toBe(AuthType.USE_OPENAI_RESPONSES);
 +    expect(plan.modelProviders?.[0]?.authType).toBe(AuthType.USE_OPENAI);
 +    expect(plan.env).toEqual({ OPENAI_API_KEY: 'sk-openai' });
-+    expect(plan.modelSelection).toMatchObject({ modelId: 'gpt-6.1-sol' });
++    expect(plan.modelSelection).toMatchObject({ modelId: 'gpt-6.3-astra' });
 +    const models = plan.modelProviders?.[0]?.models;
 +    expect(models).toHaveLength(2);
 +    expect(models?.[0]).toMatchObject({
-+      id: 'gpt-6.1-sol',
-+      name: '[OpenAI] gpt-6.1-sol',
++      id: 'gpt-6.3-astra',
++      name: '[OpenAI] gpt-6.3-astra',
 +      baseUrl: 'https://api.openai.com',
 +      envKey: 'OPENAI_API_KEY',
 +      wireApi: 'responses',
@@ -185,10 +191,10 @@ index a70d98f423..661d500e32 100644
  export {
 diff --git a/packages/core/src/providers/presets/openai.ts b/packages/core/src/providers/presets/openai.ts
 new file mode 100644
-index 0000000000..80e30a0a0e
+index 0000000000..d69402be01
 --- /dev/null
 +++ b/packages/core/src/providers/presets/openai.ts
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,38 @@
 +/**
 + * @license
 + * Copyright (c) 2026, MariaDB plc.
@@ -212,7 +218,14 @@ index 0000000000..80e30a0a0e
 +  protocol: AuthType.USE_OPENAI_RESPONSES,
 +  baseUrl: OPENAI_PROVIDER_BASE_URL,
 +  envKey: OPENAI_PROVIDER_ENV_KEY,
-+  models: [{ id: 'gpt-6.1-sol' }],
++  // OpenAI's current GPT-6 models, the flagship first (it becomes the
++  // selected model): developers.openai.com/api/docs/models.
++  models: [
++    { id: 'gpt-6.3-astra' },
++    { id: 'gpt-6.2-sol' },
++    { id: 'gpt-6.1-terra' },
++    { id: 'gpt-6-luna' },
++  ],
 +  modelsEditable: true,
 +  // Owned models need this name prefix as well as the env key, so models a
 +  // user configured by hand with OPENAI_API_KEY are left alone on install.
@@ -652,10 +665,10 @@ index 0000000000..cf7ed3ae00
 +}
 diff --git a/packages/vscode-ide-companion/src/webview/components/AuthWizard.test.tsx b/packages/vscode-ide-companion/src/webview/components/AuthWizard.test.tsx
 new file mode 100644
-index 0000000000..fbc5a579c6
+index 0000000000..34b0b357c1
 --- /dev/null
 +++ b/packages/vscode-ide-companion/src/webview/components/AuthWizard.test.tsx
-@@ -0,0 +1,338 @@
+@@ -0,0 +1,340 @@
 +/**
 + * @license
 + * Copyright (c) 2026, MariaDB plc.
@@ -682,7 +695,7 @@ index 0000000000..fbc5a579c6
 +  wireApiProtocols: [],
 +  baseUrl: { kind: 'fixed' },
 +  apiKeyPlaceholder: 'sk-...',
-+  models: ['gpt-6.1-sol'],
++  models: ['gpt-6.3-astra', 'gpt-6.2-sol'],
 +  advancedConfig: false,
 +};
 +
@@ -864,13 +877,15 @@ index 0000000000..fbc5a579c6
 +    await type(container, 'sk-openai');
 +    await pressEnter(container);
 +    // The models step starts from the preset's defaults.
-+    expect(container.querySelector('input')?.value).toBe('gpt-6.1-sol');
++    expect(container.querySelector('input')?.value).toBe(
++      'gpt-6.3-astra,gpt-6.2-sol',
++    );
 +    await clickButton(container, 'Connect');
 +
 +    expect(onSubmit).toHaveBeenCalledWith({
 +      providerId: 'openai',
 +      apiKey: 'sk-openai',
-+      models: 'gpt-6.1-sol',
++      models: 'gpt-6.3-astra,gpt-6.2-sol',
 +    });
 +  });
 +
@@ -1687,7 +1702,7 @@ index 19e4de0548..3e5983c589 100644
            </div>
            <div
 diff --git a/packages/vscode-ide-companion/src/webview/handlers/AuthMessageHandler.test.ts b/packages/vscode-ide-companion/src/webview/handlers/AuthMessageHandler.test.ts
-index b24c27f08f..d7c636a939 100644
+index b24c27f08f..d46a6119a2 100644
 --- a/packages/vscode-ide-companion/src/webview/handlers/AuthMessageHandler.test.ts
 +++ b/packages/vscode-ide-companion/src/webview/handlers/AuthMessageHandler.test.ts
 @@ -6,529 +6,334 @@
@@ -1899,7 +1914,7 @@ index b24c27f08f..d7c636a939 100644
 +      expect(openai).toMatchObject({
 +        baseUrl: { kind: 'fixed' },
 +        wireApiProtocols: [],
-+        models: ['gpt-6.1-sol'],
++        models: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'],
 +        advancedConfig: false,
        });
 -    // API key input: user cancels
@@ -2057,7 +2072,7 @@ index b24c27f08f..d7c636a939 100644
 +      const { submit, types } = await submitAnswers({
 +        providerId: 'openai',
 +        apiKey: '  sk-openai  ',
-+        models: 'gpt-6.1-sol, gpt-5.5',
++        models: 'gpt-6.3-astra, gpt-6.2-sol',
        });
 -    // User cancels at API key step to keep the test focused on the picker call
 -    mockShowInputBox.mockResolvedValueOnce(undefined);
@@ -2085,7 +2100,7 @@ index b24c27f08f..d7c636a939 100644
 +          baseUrl: 'https://api.openai.com',
 +          // Trimmed, as the CLI does.
 +          apiKey: 'sk-openai',
-+          modelIds: ['gpt-6.1-sol', 'gpt-5.5'],
++          modelIds: ['gpt-6.3-astra', 'gpt-6.2-sol'],
          }),
 -        expect.objectContaining({
 -          description: 'https://coding-intl.dashscope.aliyuncs.com/v1',

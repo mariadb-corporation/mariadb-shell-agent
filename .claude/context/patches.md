@@ -80,12 +80,14 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
     `authWizardError` (validation, wizard stays open) / `authWizardDone` (always last); `authError`
     also keeps it open; `WebViewProvider` replays an open wizard on `webviewReady`. Adds the core
     preset `openai` ("OpenAI API Key", `OPENAI_API_KEY`, Responses API at `https://api.openai.com`
-    without `/v1`, default model `gpt-6.1-sol`, editable; owns only `[OpenAI] …` models, so hand-made
+    without `/v1`; suggests OpenAI's current models, editable: `gpt-6.3-astra` (flagship, selected),
+    `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`; the wizard shows them comma-joined without spaces; owns only `[OpenAI] …` models, so hand-made
     `OPENAI_API_KEY` models survive an install). Welcome title: 32px, the Web Shell product-name
     gradient (`TITLE_GRADIENT`, exported from `QwenOnboarding.tsx`); every wizard page starts with
     the icon and product name in that gradient, subtitled "Provider Setup Wizard" (`wizard.title`).
   - `0017` GPT-6 models (per developers.openai.com/api/docs/models): reasoning controls for
-    `gpt-6.1-sol` (thinking mandatory, like upstream's `gpt-6-astra`), `gpt-6.1-terra` and
+    `gpt-6.3-astra`, `gpt-6.2-sol` and `gpt-6.1-sol` (thinking mandatory: no effort `none`, like
+    upstream's `gpt-6-astra`), `gpt-6.1-terra` and
     `gpt-6-luna` (accept `none`, so thinking can be switched off); `/^gpt-6/` token limits 922K input,
     128K output (were the generic GPT fallback, 128K/16K).
   - `0018` links into the MariaDB extension (`MariaDB.mariadb-shell`, the vscode-extension repo):

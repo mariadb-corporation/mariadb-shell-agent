@@ -4,44 +4,48 @@ Upstream knows only gpt-6-astra, and only in reasoning-effort.ts; every
 GPT-6 model fell through to the generic GPT row in tokenLimits.ts (128K
 input, 16K output). Per https://developers.openai.com/api/docs/models:
 
-- gpt-6-astra, gpt-6.1-sol, gpt-6.1-terra, gpt-6-luna: 1.05M context,
-  922K input, 128K output. Added a `/^gpt-6/` row to both tables.
+- gpt-6.3-astra, gpt-6.2-sol, gpt-6-astra, gpt-6.1-sol, gpt-6.1-terra,
+  gpt-6-luna: 1.05M context, 922K input, 128K output. Added a `/^gpt-6/` row to both tables.
 - Sol and Astra accept efforts low…max with medium as default and no
   `none`, so thinking is mandatory. Terra and Luna also accept `none`, so
   thinking is on by default but can be switched off.
 
-gpt-6.1-sol is the default model of the OpenAI API Key preset (0016).
+gpt-6.3-astra is the default model of the OpenAI API Key preset (0016).
 
 diff --git a/packages/core/src/core/reasoning-effort.test.ts b/packages/core/src/core/reasoning-effort.test.ts
-index 9a7ec10e2d..e571be1507 100644
+index 9a7ec10e2d..9f31701f8d 100644
 --- a/packages/core/src/core/reasoning-effort.test.ts
 +++ b/packages/core/src/core/reasoning-effort.test.ts
-@@ -60,6 +60,10 @@ describe('getGptReasoningCapabilities', () => {
+@@ -60,6 +60,13 @@ describe('getGptReasoningCapabilities', () => {
      ['openai/gpt-5.6.1:batch', REASONING_EFFORT_TIERS, 'medium', true, false],
      ['gpt-6-astra', REASONING_EFFORT_TIERS, 'medium', true, true],
      ['GPT-6-ASTRA', REASONING_EFFORT_TIERS, 'medium', true, true],
 +    ['gpt-6.1-sol', REASONING_EFFORT_TIERS, 'medium', true, true],
 +    ['openai/gpt-6.1-sol', REASONING_EFFORT_TIERS, 'medium', true, true],
++    ['gpt-6.2-sol', REASONING_EFFORT_TIERS, 'medium', true, true],
++    ['gpt-6.3-astra', REASONING_EFFORT_TIERS, 'medium', true, true],
++    ['openai/gpt-6.3-astra', REASONING_EFFORT_TIERS, 'medium', true, true],
 +    ['gpt-6.1-terra', REASONING_EFFORT_TIERS, 'medium', true, false],
 +    ['gpt-6-luna', REASONING_EFFORT_TIERS, 'medium', true, false],
      [
        'openai/gpt-6-astra-2026-09-03',
        REASONING_EFFORT_TIERS,
-@@ -106,6 +110,9 @@ describe('getGptReasoningCapabilities', () => {
+@@ -106,6 +113,10 @@ describe('getGptReasoningCapabilities', () => {
      'gpt-6-astra-custom',
      'my-gpt-6-astra',
      'gpt-6-astra-chat-latest',
 +    'gpt-6.1-sol-custom',
 +    'gpt-6.1-luna',
 +    'gpt-6-terra',
++    'gpt-6.3-astra-custom',
      'qwen3.8-max',
    ])('does not assign GPT reasoning controls to %s', (model) => {
      expect(getGptReasoningCapabilities(model)).toBeUndefined();
 diff --git a/packages/core/src/core/reasoning-effort.ts b/packages/core/src/core/reasoning-effort.ts
-index cd7bb2f85d..d64f7a91cf 100644
+index cd7bb2f85d..4a868c64ca 100644
 --- a/packages/core/src/core/reasoning-effort.ts
 +++ b/packages/core/src/core/reasoning-effort.ts
-@@ -138,13 +138,24 @@ export function getGptReasoningCapabilities(model: string | undefined):
+@@ -138,13 +138,26 @@ export function getGptReasoningCapabilities(model: string | undefined):
          defaultEnabled: true,
          thinkingMandatory: false,
        };
@@ -49,6 +53,8 @@ index cd7bb2f85d..d64f7a91cf 100644
 +    // effort `none`, so thinking can be switched off.
      case 'gpt-6-astra':
 +    case 'gpt-6.1-sol':
++    case 'gpt-6.2-sol':
++    case 'gpt-6.3-astra':
        return {
          efforts: REASONING_EFFORT_TIERS,
          defaultEffort: 'medium',
@@ -67,10 +73,10 @@ index cd7bb2f85d..d64f7a91cf 100644
        return undefined;
    }
 diff --git a/packages/core/src/core/tokenLimits.test.ts b/packages/core/src/core/tokenLimits.test.ts
-index 3bf8c2593e..7d58926456 100644
+index 3bf8c2593e..82a57edd04 100644
 --- a/packages/core/src/core/tokenLimits.test.ts
 +++ b/packages/core/src/core/tokenLimits.test.ts
-@@ -206,6 +206,13 @@ describe('tokenLimit', () => {
+@@ -206,6 +206,15 @@ describe('tokenLimit', () => {
        expect(tokenLimit('gpt-5.2-pro')).toBe(272000);
      });
  
@@ -78,13 +84,15 @@ index 3bf8c2593e..7d58926456 100644
 +      expect(tokenLimit('gpt-6-astra')).toBe(922_000);
 +      expect(tokenLimit('gpt-6.1-sol')).toBe(922_000);
 +      expect(tokenLimit('gpt-6.1-terra')).toBe(922_000);
++      expect(tokenLimit('gpt-6.2-sol')).toBe(922_000);
++      expect(tokenLimit('gpt-6.3-astra')).toBe(922_000);
 +      expect(tokenLimit('openai/gpt-6-luna')).toBe(922_000);
 +    });
 +
      it('should return 128K for legacy GPT (fallback)', () => {
        expect(tokenLimit('gpt-4o')).toBe(131072);
        expect(tokenLimit('gpt-4o-mini')).toBe(131072);
-@@ -581,6 +588,13 @@ describe('tokenLimit with output type', () => {
+@@ -581,6 +590,14 @@ describe('tokenLimit with output type', () => {
        expect(hasExplicitOutputLimit('gemini-4-neon')).toBe(true);
      });
  
@@ -93,6 +101,7 @@ index 3bf8c2593e..7d58926456 100644
 +      expect(tokenLimit('gpt-6.1-sol', 'output')).toBe(131072);
 +      expect(tokenLimit('gpt-6.1-terra', 'output')).toBe(131072);
 +      expect(tokenLimit('gpt-6-luna', 'output')).toBe(131072);
++      expect(tokenLimit('gpt-6.3-astra', 'output')).toBe(131072);
 +    });
 +
      it('should return correct output limits for Gemini 3.x', () => {
