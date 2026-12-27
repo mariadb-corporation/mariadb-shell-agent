@@ -125,7 +125,7 @@ describe('SkillTool query mode', () => {
   const lists = (skills: SkillConfig[]) =>
     vi.mocked(mockSkillManager.listSkills).mockResolvedValue(skills);
 
-  it('validates query and rejects empty or mixed with skill/args', () => {
+  it('validates query and rejects an empty call or args with query', () => {
     expect(skillTool.validateToolParams({})).toContain(
       'Parameter "skill" must be a non-empty string.',
     );
@@ -133,14 +133,31 @@ describe('SkillTool query mode', () => {
       skillTool.validateToolParams({ query: 'select:code-review' }),
     ).toBeNull();
     expect(skillTool.validateToolParams({ query: '' })).toBe(
-      'Parameter "query" must be a non-empty string.',
+      'Parameter "skill" must be a non-empty string.',
     );
-    expect(
-      skillTool.validateToolParams({ query: 'x', skill: 'code-review' }),
-    ).toContain('not both');
     expect(skillTool.validateToolParams({ query: 'x', args: 'a' })).toContain(
       'only valid with "skill"',
     );
+  });
+
+  it('invokes the named skill when a model fills in every parameter', () => {
+    // Calls as a model that sends every schema property makes them.
+    for (const query of ['', ' ', 'select:code-review']) {
+      const params = { skill: 'code-review', args: '', query };
+      expect(skillTool.validateToolParams(params)).toBeNull();
+      expect(inv(params).getDescription()).toContain('code-review');
+      expect(inv(params).getDescription()).not.toContain('Query skills');
+      expect(skillTool.toAutoClassifierInput(params)).toEqual({
+        skill: 'code-review',
+        args: '',
+      });
+    }
+    expect(
+      skillTool.validateToolParams({ skill: ' ', args: '', query: 'select:*' }),
+    ).toBeNull();
+    expect(
+      inv({ skill: '', args: '', query: 'select:*' }).getDescription(),
+    ).toContain('Query skills');
   });
 
   it('returns full descriptions for matched skills without loading a body', async () => {

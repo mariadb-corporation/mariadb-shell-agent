@@ -1,6 +1,7 @@
 /**
  * @license
  * Copyright 2025 Qwen
+ * Copyright (c) 2026, MariaDB plc.
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -34,6 +35,24 @@ export interface SkillParams {
   args?: string;
   /** On-demand description discovery (names-only listing tier). Mutually exclusive with `skill`. */
   query?: string;
+}
+
+/**
+ * Drops parameters a model filled in without meaning them: some models send
+ * every property of the schema, with empty strings for the unused ones
+ * (`{ skill: "x", args: "", query: "" }`). A blank `query` or `skill` counts
+ * as not given, and a call that names a skill invokes it, so a `query` next
+ * to it is ignored.
+ */
+export function normalizeSkillParams(params: SkillParams): SkillParams {
+  const isBlank = (value: unknown) =>
+    typeof value === 'string' && value.trim() === '';
+  const normalized = { ...params };
+  if (isBlank(normalized.skill)) delete normalized.skill;
+  if (isBlank(normalized.query) || normalized.skill !== undefined) {
+    delete normalized.query;
+  }
+  return normalized;
 }
 
 // Re-export for backward compatibility
@@ -378,16 +397,14 @@ export class SkillTool extends BaseDeclarativeTool<SkillParams, ToolResult> {
     }
   }
 
-  override validateToolParams(params: SkillParams): string | null {
-    // Query mode: read-only description discovery, mutually exclusive with
-    // invocation. No membership check — the search itself filters to the same
+  override validateToolParams(rawParams: SkillParams): string | null {
+    const params = normalizeSkillParams(rawParams);
+    // Query mode: read-only description discovery; a call that names a skill
+    // invokes it instead (normalizeSkillParams). No membership check — the search itself filters to the same
     // available set the listing renders.
     if (params.query !== undefined) {
       if (typeof params.query !== 'string' || params.query.trim() === '') {
         return 'Parameter "query" must be a non-empty string.';
-      }
-      if (params.skill !== undefined) {
-        return 'Provide either "skill" (to invoke) or "query" (to read descriptions), not both.';
       }
       if (params.args !== undefined && params.args !== '') {
         return 'Parameter "args" is only valid with "skill", not "query".';
@@ -544,7 +561,8 @@ export class SkillTool extends BaseDeclarativeTool<SkillParams, ToolResult> {
     return commands.filter((cmd) => !shadowedNames.has(cmd.name));
   }
 
-  protected createInvocation(params: SkillParams) {
+  protected createInvocation(rawParams: SkillParams) {
+    const params = normalizeSkillParams(rawParams);
     if (params.query !== undefined) {
       return new SkillQueryInvocation(this.config, this.skillManager, params);
     }
@@ -595,7 +613,10 @@ export class SkillTool extends BaseDeclarativeTool<SkillParams, ToolResult> {
     );
   }
 
-  override toAutoClassifierInput(params: SkillParams): Record<string, unknown> {
+  override toAutoClassifierInput(
+    rawParams: SkillParams,
+  ): Record<string, unknown> {
+    const params = normalizeSkillParams(rawParams);
     if (params.query !== undefined) {
       return { query: params.query };
     }
