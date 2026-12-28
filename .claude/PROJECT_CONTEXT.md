@@ -26,7 +26,7 @@ Read the file for the area you work on.
 
 | File | What is in it |
 | ---- | ------------- |
-| [context/fork-mechanism.md](context/fork-mechanism.md) | how the fork is built: generated files, `sync-upstream.sh`, sync PR merging, `rebrand.mjs` and its rule order, third-party notices, copyright headers, GitHub workflows and `[bypass-ci]`, leak scan and test gate, the fork's version, `.vsix` builds |
+| [context/fork-mechanism.md](context/fork-mechanism.md) | how the fork is built: generated files, `sync-upstream.sh`, sync PR merging, `rebrand.mjs` and its rule order, third-party notices, copyright headers, GitHub workflows and `[bypass-ci]`, leak scan and test gate, the fork's version, releases, `.vsix` builds |
 | [context/patches.md](context/patches.md) | own code changes as patch files: how to write and change a patch, and what each patch `0001`–`0021` does |
 | [context/branding.md](context/branding.md) | Alibaba removal and the offered providers, defaults switched off, the QQ Bot channel, renamed names and env aliases, outbound identity, what is kept on purpose, artwork |
 | [context/prompt-caching.md](context/prompt-caching.md) | prompt-caching findings with the local LLM server, open points, how to measure |
