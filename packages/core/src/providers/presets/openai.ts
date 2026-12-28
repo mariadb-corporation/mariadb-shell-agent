@@ -21,7 +21,14 @@ export const openaiProvider: ProviderConfig = {
   protocol: AuthType.USE_OPENAI_RESPONSES,
   baseUrl: OPENAI_PROVIDER_BASE_URL,
   envKey: OPENAI_PROVIDER_ENV_KEY,
-  models: [{ id: 'gpt-6.1-sol' }],
+  // OpenAI's current GPT-6 models, the flagship first (it becomes the
+  // selected model): developers.openai.com/api/docs/models.
+  models: [
+    { id: 'gpt-6.3-astra' },
+    { id: 'gpt-6.2-sol' },
+    { id: 'gpt-6.1-terra' },
+    { id: 'gpt-6-luna' },
+  ],
   modelsEditable: true,
   // Owned models need this name prefix as well as the env key, so models a
   // user configured by hand with OPENAI_API_KEY are left alone on install.

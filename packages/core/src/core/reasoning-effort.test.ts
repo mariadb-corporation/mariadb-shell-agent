@@ -63,6 +63,9 @@ describe('getGptReasoningCapabilities', () => {
     ['GPT-6-ASTRA', REASONING_EFFORT_TIERS, 'medium', true, true],
     ['gpt-6.1-sol', REASONING_EFFORT_TIERS, 'medium', true, true],
     ['openai/gpt-6.1-sol', REASONING_EFFORT_TIERS, 'medium', true, true],
+    ['gpt-6.2-sol', REASONING_EFFORT_TIERS, 'medium', true, true],
+    ['gpt-6.3-astra', REASONING_EFFORT_TIERS, 'medium', true, true],
+    ['openai/gpt-6.3-astra', REASONING_EFFORT_TIERS, 'medium', true, true],
     ['gpt-6.1-terra', REASONING_EFFORT_TIERS, 'medium', true, false],
     ['gpt-6-luna', REASONING_EFFORT_TIERS, 'medium', true, false],
     [
@@ -114,6 +117,7 @@ describe('getGptReasoningCapabilities', () => {
     'gpt-6.1-sol-custom',
     'gpt-6.1-luna',
     'gpt-6-terra',
+    'gpt-6.3-astra-custom',
     'qwen3.8-max',
   ])('does not assign GPT reasoning controls to %s', (model) => {
     expect(getGptReasoningCapabilities(model)).toBeUndefined();

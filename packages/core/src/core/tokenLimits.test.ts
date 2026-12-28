@@ -210,6 +210,8 @@ describe('tokenLimit', () => {
       expect(tokenLimit('gpt-6-astra')).toBe(922_000);
       expect(tokenLimit('gpt-6.1-sol')).toBe(922_000);
       expect(tokenLimit('gpt-6.1-terra')).toBe(922_000);
+      expect(tokenLimit('gpt-6.2-sol')).toBe(922_000);
+      expect(tokenLimit('gpt-6.3-astra')).toBe(922_000);
       expect(tokenLimit('openai/gpt-6-luna')).toBe(922_000);
     });
 
@@ -593,6 +595,7 @@ describe('tokenLimit with output type', () => {
       expect(tokenLimit('gpt-6.1-sol', 'output')).toBe(131072);
       expect(tokenLimit('gpt-6.1-terra', 'output')).toBe(131072);
       expect(tokenLimit('gpt-6-luna', 'output')).toBe(131072);
+      expect(tokenLimit('gpt-6.3-astra', 'output')).toBe(131072);
     });
 
     it('should return correct output limits for Gemini 3.x', () => {
