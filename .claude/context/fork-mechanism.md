@@ -93,6 +93,13 @@ Part of the project context; index: [../PROJECT_CONTEXT.md](../PROJECT_CONTEXT.m
   the build and exports `MARIADB_FORK_VERSION`, which `rebrand/version.mjs` makes `esbuild.config.js`
   (CLI_VERSION) and `scripts/prepare-package.js` (dist package version) prefer. Sources, lockfile
   and tests keep upstream's version; native optional deps (audio-capture) keep their pins.
+- **Release**: a PR titled `Version <x>` bumps `mariadb/VERSION` (next n in the month, else
+  `<yy>.<mm>.0`) and, in a second commit, pins `mariadb/AI_PLUGINS` to the newest
+  `mariadb-corporation/ai-plugins` release (`gh release list -R mariadb-corporation/ai-plugins`;
+  they are marked pre-release; its notes name the `mariadb-shell` floor it needs). The body lists
+  the PRs since the last tag. After the devtools team merges it, an admin tags the merge commit
+  `v<VERSION>` and pushes the tag; `build.yml` then publishes the GitHub Release with
+  `mariadb-shell-agent-<VERSION>-universal.vsix` (the run takes more than 10 minutes).
 - **Builds**: only the universal `.vsix` ships (GitHub Release of a `v<VERSION>` tag, built by
   `build.yml`), for the MariaDB Cloud Workbench (Linux arm64, Raspberry Pi) and every other platform.
   `mariadb/build-vsix.sh universal` builds it locally, `mariadb/build-vsix.sh` a host-only package with
